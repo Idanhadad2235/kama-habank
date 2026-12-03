@@ -16,9 +16,9 @@ export const CONFIG = {
   analyticsToken: "f9e5d732c03a4c98b5a7c8c9edd3bc4a",
 
   // Shown on the legal pages. Fill in before going live.
-  owner: { name: "[שם בעל האתר]", email: "[כתובת מייל]", court: "[מחוז]", a11yContact: "[שם, מייל וטלפון של רכז הנגישות]" },
+  owner: { name: "עידן אברהם חדד", email: "hadadbusiness333@gmail.com", court: "באר שבע", a11yContact: "עידן אברהם חדד, hadadbusiness333@gmail.com" },
 
   // Shows a "draft for the lawyer" note on the legal pages.
-  legalDraft: true,
-  legalUpdated: "2026-11-03",
+  legalDraft: false,
+  legalUpdated: "2026-12-03",
 };
