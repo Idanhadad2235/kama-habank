@@ -23,8 +23,8 @@ t("overdraft: full interest + cheaper alternative", () => {
   const f = r.findings.find((x) => x.id === "overdraft");
   assert.equal(f.status, "above"); // 13% > 11.51%
   assert.equal(f.yearly, 1200);
-  near(1200 - (9000 * B.householdLoanAvg.value) / 100, 486.3, 0.1);
-  assert.match(f.note, /486/);
+  const alt = Math.round(1200 - (9000 * B.householdLoanAvg.value) / 100);
+  assert.match(f.note, new RegExp(String(alt)));
 });
 
 t("overdraft below average is 'save', not 'above'", () => {
@@ -92,16 +92,17 @@ t("loan below average -> ok", () => {
 t("mortgage fixed unlinked above average", () => {
   const r = analyze({ mortgage: [{ track: "fixedUnlinked", balance: 300000, rate: 5.2, monthsLeft: 240 }] }, B);
   const f = r.findings.find((x) => x.id === "mortgage0");
-  near(f.yearly, (300000 * (5.2 - 4.65)) / 100, 0.01);
+  near(f.yearly, (300000 * (5.2 - B.mortgage.tracks.fixedUnlinked.value)) / 100, 0.01);
   assert.ok(f.total > f.yearly);
   assert.match(f.note, /פירעון מוקדם/);
 });
 
 t("mortgage prime compared by margin", () => {
-  // prime 4.75, user's rate 4.45 -> margin -0.30, average margin -0.67 -> 0.37 above
-  const r = analyze({ mortgage: [{ track: "prime", balance: 200000, rate: 4.45, monthsLeft: 200 }] }, B);
+  // user's margin over prime is -0.30; it is compared with the average margin
+  const rate = B.prime.value - 0.3;
+  const r = analyze({ mortgage: [{ track: "prime", balance: 200000, rate, monthsLeft: 200 }] }, B);
   const f = r.findings.find((x) => x.id === "mortgage0");
-  near(f.yearly, 200000 * 0.0037, 0.5);
+  near(f.yearly, (200000 * (-0.3 - B.mortgage.tracks.prime.margin)) / 100, 0.5);
   assert.equal(f.note, null);
 });
 
@@ -177,7 +178,7 @@ t("every finding with a saving has a ready message, with the numbers in it", () 
   assert.equal(by.fx.message.to, "לחברת האשראי");
   assert.equal(by.loan0.message.to, "לבנק שלך");
   assert.match(by.loan0.message.text, /מחברת כרטיס אשראי/);
-  assert.match(by.mortgage0.message.text, /ספטמבר 2026/);
+  assert.match(by.mortgage0.message.text, /אוקטובר 2026/);
   assert.match(by.mortgage0.message.text, /עמלת הפירעון המוקדם/);
   assert.match(by.securities.message.text, /0\.6%/);
 });

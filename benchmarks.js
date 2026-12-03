@@ -2,18 +2,18 @@
 // Updated once a month by a scheduled task. Every value keeps its date and source.
 
 export const BENCHMARKS = {
-  updated: "2026-11-01",
+  updated: "2026-12-03",
 
   boiRate: {
     value: 3.25,
-    asOf: "2026-10-21",
-    nextDecision: "2026-11-23",
-    source: { name: "סופרמרקר", url: "https://www.supermarker.themarker.com/Mortgage/PrimeInterestEffectsOnLoansAndMortgages.aspx" },
+    asOf: "2026-11-23",
+    nextDecision: "2027-01-04",
+    source: { name: "בנק ישראל, הודעת הריבית מ-23.11.2026", url: "https://funder.co.il/article/215641" },
   },
   prime: {
     value: 4.75,
-    asOf: "2026-10-21",
-    source: { name: "סופרמרקר", url: "https://www.supermarker.themarker.com/Mortgage/PrimeInterestEffectsOnLoansAndMortgages.aspx" },
+    asOf: "2026-11-23",
+    source: { name: "בנק ישראל, הודעת הריבית מ-23.11.2026", url: "https://funder.co.il/article/215641" },
   },
 
   // Average interest actually charged on overdraft, all banks.
@@ -25,21 +25,21 @@ export const BENCHMARKS = {
 
   // Average interest on new household loans, banks and card companies.
   householdLoanAvg: {
-    value: 7.93,
-    asOf: "2026-09",
-    source: { name: "ביזפורטל, לפי קו המשווה של בנק ישראל", url: "https://www.bizportal.co.il/financialconsumerism/news/article/20018015" },
+    value: 7.95,
+    asOf: "2026-10",
+    source: { name: "סופרמרקר, לפי קו המשווה של בנק ישראל", url: "https://www.supermarker.themarker.com/Loans/CompareLoans.aspx" },
   },
 
   // Average rate on new mortgages, by track. Prime is compared by its margin over prime.
   mortgage: {
-    asOf: "2026-09",
-    source: { name: "בנק ישראל, דוח חודשי על הלוואות לדיור", url: "https://boi.org.il/roles/statistics/banking/mortgage/monthly-report-on-housing-loans/" },
+    asOf: "2026-10",
+    source: { name: "סופרמרקר, לפי נתוני בנק ישראל על משכנתאות חדשות", url: "https://www.supermarker.themarker.com/Mortgage/CompareMortgage.aspx" },
     tracks: {
-      prime: { margin: -0.67, label: "פריים" },
-      fixedUnlinked: { value: 4.65, label: "קבועה לא צמודה" },
+      prime: { margin: -0.57, label: "פריים" },
+      fixedUnlinked: { value: 4.81, label: "קבועה לא צמודה" },
       fixedLinked: { value: 3.33, label: "קבועה צמודה" },
-      variableUnlinked: { value: 4.56, label: "משתנה לא צמודה" },
-      variableLinked: { value: 3.46, label: "משתנה צמודה" },
+      variableUnlinked: { value: 4.53, label: "משתנה לא צמודה" },
+      variableLinked: { value: 3.35, label: "משתנה צמודה" },
     },
   },
 

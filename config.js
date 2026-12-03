@@ -13,7 +13,7 @@ export const CONFIG = {
   testInbox: false,
 
   // Cloudflare Web Analytics token. Empty = no visit counting.
-  analyticsToken: "",
+  analyticsToken: "f9e5d732c03a4c98b5a7c8c9edd3bc4a",
 
   // Shown on the legal pages. Fill in before going live.
   owner: { name: "[שם בעל האתר]", email: "[כתובת מייל]", court: "[מחוז]", a11yContact: "[שם, מייל וטלפון של רכז הנגישות]" },
