@@ -2,11 +2,11 @@
 
 export const CONFIG = {
   // The public address, for the WhatsApp share text. Empty = the address the page was opened from.
-  siteUrl: "",
+  siteUrl: "https://idanhadad2235.github.io/kama-habank/",
 
   // Address of the message inbox (a Google Apps Script web app, see backend/Code.gs).
   // Empty = test mode: chat messages are kept only on this device.
-  messagesUrl: "",
+  messagesUrl: "https://script.google.com/macros/s/AKfycbyWWzJgy8QEMhwUFn9Zj3GJd7EtgNY03w2DTkbh7bTwbwHqYsMhVIWucSR5u10O3lOHlw/exec",
 
   // Test mode for the preview: with no messagesUrl, chat messages are kept on this device so the flow can be tried.
   // On the live site this stays false: until the inbox is connected, the chat offers answers only, no message box.
