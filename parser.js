@@ -849,7 +849,7 @@ const TRACKS = [
 ];
 
 export function parseMortgageReport(pages) {
-  const lines = allLines(pages);
+  const { body: lines } = allLines(pages);
   const tracks = [];
   for (const l of lines) {
     const tr = TRACKS.find(([, re]) => re.test(l.text));

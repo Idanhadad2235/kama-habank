@@ -1,7 +1,7 @@
 // Tests for the report reader, on made-up pages (no real report is used here).
 // Run: node tests/parser.test.mjs
 import assert from "node:assert/strict";
-import { parseBankReport } from "../parser.js";
+import { parseBankReport, parseMortgageReport } from "../parser.js";
 
 let passed = 0;
 function test(name, fn) {
@@ -125,6 +125,15 @@ test("short report stored letter by letter: balance, fee row, text in number col
   assert.equal(m.account.balance, 45974.97);
   assert.deepEqual(m.fees.map((f) => [f.name, f.annual]), [["עמלת ביטול", 11.1]]);
   assert.equal(m.feeTotal, 11.1);
+});
+
+test("mortgage report reader: one row per track", () => {
+  const items = [
+    it("פריים", 500, 700, 25), it("120,000.00", 300, 700, 45), it("4.25", 200, 700, 18),
+    it("קבועה לא צמודה", 470, 690, 60), it("80,000.00", 300, 690, 40), it("4.80", 200, 690, 18),
+  ];
+  const m = parseMortgageReport([{ items }]);
+  assert.deepEqual(m.tracks.map((t) => [t.track, t.balance, t.rate]), [["prime", 120000, 4.25], ["fixedUnlinked", 80000, 4.8]]);
 });
 
 console.log(`\n${passed} tests passed`);

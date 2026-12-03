@@ -18,6 +18,11 @@ export const CONFIG = {
   // Shown on the legal pages. Fill in before going live.
   owner: { name: "עידן אברהם חדד", email: "hadadbusiness333@gmail.com", court: "באר שבע", a11yContact: "עידן אברהם חדד, hadadbusiness333@gmail.com" },
 
+  // The mortgage check (the tracks and their interest). Off for now: the site says it is coming soon.
+  mortgageCheck: false,
+  // Upload of the yearly mortgage report (only when mortgageCheck is on). Off until the reader is checked on real reports.
+  mortgageUpload: false,
+
   // Shows a "draft for the lawyer" note on the legal pages.
   legalDraft: false,
   legalUpdated: "2026-12-03",

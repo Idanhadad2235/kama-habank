@@ -50,7 +50,7 @@ function layout(ctx, res, meta, B, draw) {
     text(`עמלות ודמי כרטיס: ${ils(res.paid.fees)}   ·   ריביות: ${ils(res.paid.interest)}`, 34, 700, C.ink);
     const notes = [
       res.paid.estimate ? "הריבית על הלוואות ועל המשכנתא היא הערכה, לפי היתרה והריבית." : null,
-      res.paid.mortgageMissing ? "בלי ריבית המשכנתא, כי חסרים המסלולים שלה." : null,
+      res.paid.mortgageMissing ? res.paid.mortgageNote || "בלי ריבית המשכנתא, כי חסרים המסלולים שלה." : null,
     ].filter(Boolean);
     if (notes.length) text(notes.join(" "), 24, 400, C.muted);
     gap(20);

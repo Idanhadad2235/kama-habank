@@ -121,7 +121,10 @@ function renderStart() {
       <ul>${BANK_PATHS.map(([b, p]) => `<li><b>${esc(b)}:</b> ${esc(p)}</li>`).join("")}</ul>
     </details>
   </section>
-  <section class="card">
+  ${!CONFIG.mortgageCheck ? `<section class="card">
+    <h2>2. משכנתא <span class="soon">בקרוב</span></h2>
+    <p class="muted">בקרוב נוכל לבדוק גם את המשכנתא: את הריבית בכל מסלול, לעומת הממוצע שבנק ישראל מפרסם.</p>
+  </section>` : CONFIG.mortgageUpload ? `<section class="card">
     <h2>2. הדוח השנתי של המשכנתא <span class="muted small">(לא חובה)</span></h2>
     <p class="muted">אם יש ${adding ? "בחשבון הזה" : "לך"} משכנתא, הדוח הזה מגיע בנפרד ובו המסלולים והריביות.</p>
     <label class="drop ${m ? "has" : ""}">
@@ -129,7 +132,10 @@ function renderStart() {
       ${icon("upload", 24)}
       <span>${m ? esc(m.name) : "בחירת קובץ"}</span>
     </label>
-  </section>
+  </section>` : `<section class="card">
+    <h2>2. משכנתא <span class="muted small">(לא חובה)</span></h2>
+    <p class="muted">אם יש ${adding ? "בחשבון הזה" : "לך"} משכנתא, אפשר להקליד את המסלולים שלה במסך הבא: יתרה, ריבית ושנים שנשארו. את הפרטים רואים באתר או באפליקציה של הבנק, בחלק של המשכנתא. העלאה של דוח המשכנתא תגיע בקרוב.</p>
+  </section>`}
   <p class="privacy">${icon("lock", 18)} הדוחות נקראים בתוך הדפדפן שלך ולא נשלחים לשום מקום. כשסוגרים את העמוד, הנתונים נמחקים.</p>
   <button type="button" class="btn primary big" data-action="analyze" ${r && !state.busy ? "" : "disabled"}>${state.busy ? esc(state.busy) : adding ? "להוסיף לסיכום" : "לנתח את הדוח"}</button>
   ${adding
@@ -258,14 +264,19 @@ function renderReview() {
     <button type="button" class="btn small secondary" data-action="add-loan">${state.manual ? "הוספת הלוואה" : "הוספת הלוואה שלא מופיעה בדוח"}</button>
   </details>
 
+  ${CONFIG.mortgageCheck ? `
   <details class="card section" ${state.manual || d.mortgage.length || d.mortgageBalance ? "open" : ""} id="sec-mortgage">
     <summary><h2>משכנתא</h2></summary>
     ${d.mortgageBalance ? `<p class="small">יתרת המשכנתא בדוח: <b>${ils(d.mortgageBalance)}</b> ${badge("mortgageBalance")}</p>
-    <p class="muted small">את המסלולים והריביות אפשר למצוא בדוח השנתי של המשכנתא, או באתר הבנק.</p>` : ""}
+    <p class="muted small">את המסלולים והריביות אפשר למצוא באתר או באפליקציה של הבנק, בחלק של המשכנתא, או בדוח השנתי של המשכנתא.</p>` : ""}
     ${mortRows}
     <p class="muted small">בפריים כותבים את הריבית שמשלמים היום. ריבית הפריים היום היא ${pct(B.prime.value)}</p>
     <button type="button" class="btn small secondary" data-action="add-track">הוספת מסלול</button>
-  </details>
+  </details>` : `<section class="card section" id="sec-mortgage">
+    <h2>משכנתא <span class="soon">בקרוב</span></h2>
+    ${d.mortgageBalance ? `<p class="small">יתרת המשכנתא בדוח: <b>${ils(d.mortgageBalance)}</b> ${badge("mortgageBalance")}</p>` : ""}
+    <p class="muted small">בדיקת הריבית במשכנתא תגיע בקרוב.</p>
+  </section>`}
 
   <details class="card section" ${state.manual || d.securities.custodyRate || d.securities.value ? "open" : ""}>
     <summary><h2>ניירות ערך</h2></summary>
@@ -344,13 +355,14 @@ function renderResults() {
   const p = r.paid;
   const banks = banksOf(d.meta);
   const anyPartner = r.findings.some((f) => (f.partners || []).length);
-  const sources = [B.overdraftAvg, B.householdLoanAvg, B.mortgage, B.custodyBanksAvg, B.prime, B.fxCardTypical, B.debitCardCap]
+  const sources = [B.overdraftAvg, B.householdLoanAvg, CONFIG.mortgageCheck ? B.mortgage : null, B.custodyBanksAvg, B.prime, B.fxCardTypical, B.debitCardCap]
+    .filter(Boolean)
     .map((x) => x.source)
     .filter((s, i, arr) => arr.findIndex((y) => y.url === s.url) === i);
   const cardsMissing = r.missing.some((m) => m.id.startsWith("card-"));
   const paidNotes = [
     p.estimate ? "הריבית על הלוואות ועל המשכנתא היא הערכה, לפי היתרה והריבית." : null,
-    p.mortgageMissing ? "בלי ריבית המשכנתא, כי חסרים המסלולים שלה." : null,
+    p.mortgageMissing ? p.mortgageNote || "בלי ריבית המשכנתא, כי חסרים המסלולים שלה." : null,
     cardsMissing ? "בלי חברות האשראי שלא הוזנו להן נתונים." : null,
   ].filter(Boolean);
   return `
@@ -530,7 +542,7 @@ function analysisInput() {
   return {
     ...d,
     loans: d.loans.map((l) => ({ ...l, balance: toNumber(l.balance), rate: toNumber(l.rate), monthsLeft: toNumber(l.years) ? toNumber(l.years) * 12 : null })),
-    mortgage: d.mortgage.map((m) => ({ ...m, balance: toNumber(m.balance), rate: toNumber(m.rate), monthsLeft: toNumber(m.years) ? toNumber(m.years) * 12 : null })),
+    mortgage: !CONFIG.mortgageCheck ? [] : d.mortgage.map((m) => ({ ...m, balance: toNumber(m.balance), rate: toNumber(m.rate), monthsLeft: toNumber(m.years) ? toNumber(m.years) * 12 : null })),
     fees: d.fees.map((f) => ({ ...f, annual: toNumber(f.annual) })),
     overdraft: Object.fromEntries(Object.entries(d.overdraft).map(([k, x]) => [k, toNumber(x)])),
     securities: Object.fromEntries(Object.entries(d.securities).map(([k, x]) => [k, toNumber(x)])),
@@ -640,6 +652,11 @@ app.addEventListener("click", async (e) => {
   if (a === "back") { state.notice = null; return go("review"); }
   if (a === "results") {
     state.result = analyze(analysisInput(), B, PARTNERS);
+    if (!CONFIG.mortgageCheck) {
+      // the mortgage check is "coming soon": no request to type in its tracks
+      state.result.missing = state.result.missing.filter((m) => m.id !== "mortgageTracks");
+      if (state.result.paid) state.result.paid.mortgageNote = "בלי ריבית המשכנתא. בדיקת המשכנתא תגיע בקרוב.";
+    }
     state.notice = null;
     state.msgEdits = {};
     return go("results");
