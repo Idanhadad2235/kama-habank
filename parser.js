@@ -12,6 +12,7 @@ export function normText(s) {
     .replace(BIDI_MARKS, "")
     .replace(/[״“”„″]/g, '"') // gershayim and curly quotes
     .replace(/[׳‘’′]/g, "'") // geresh and curly apostrophes
+    .replace(/''/g, '"') // two apostrophes used as gershayim ("עו''ש")
     .replace(/ /g, " ")
     .replace(/\s+/g, " ")
     .trim();
@@ -72,6 +73,37 @@ export function numbersIn(s) {
 // ---------- lines ----------
 
 // items: [{str, x, y, w, h}] for one page, as pdf.js gives them (y grows upward).
+// Some PDFs (Discount's, for one) store every letter as its own piece. Pieces that touch are one word:
+// Hebrew letters keep the right-to-left order, digits and Latin letters go back to left-to-right.
+// Returns words with their position: [{str, x, w, h}].
+function joinGlyphs(items) {
+  const groups = [];
+  let cur = null;
+  for (const it of items) {
+    if (cur) {
+      const gap = cur.left - (it.x + it.w);
+      const em = Math.max(it.h || 0, cur.h || 0, 6);
+      if (gap < em * 0.12 && gap > -em * 0.6) {
+        cur.parts.push(it);
+        cur.left = Math.min(cur.left, it.x);
+        continue;
+      }
+    }
+    cur = { parts: [it], left: it.x, h: it.h };
+    groups.push(cur);
+  }
+  return groups.map((g) => {
+    const p = g.parts;
+    let str;
+    if (p.length === 1) str = p[0].str;
+    else if (p.some((q) => HEB.test(q.str))) str = normText(p.map((q) => q.str).join(""));
+    else str = [...p].sort((a, b) => a.x - b.x).map((q) => q.str).join("");
+    const left = Math.min(...p.map((q) => q.x));
+    const right = Math.max(...p.map((q) => q.x + q.w));
+    return { str, x: left, w: right - left, h: g.h };
+  });
+}
+
 export function buildLines(items, pageIndex = 0) {
   const clean = items
     .map((it) => ({ ...it, str: normText(it.str) }))
@@ -89,17 +121,41 @@ export function buildLines(items, pageIndex = 0) {
   }
   for (const l of lines) {
     l.items.sort((a, b) => b.x + b.w / 2 - (a.x + a.w / 2)); // right to left
-    l.text = normText(l.items.map((i) => i.str).join(" "));
-    l.tokens = l.items.flatMap((i) => i.str.split(" ")).filter(Boolean);
+    l.words = joinGlyphs(l.items);
+    l.text = normText(l.words.map((w) => w.str).join(" "));
+    l.tokens = l.words.flatMap((w) => w.str.split(" ")).filter(Boolean);
   }
   lines.sort((a, b) => b.y - a.y);
   return lines;
 }
 
+// Page headers and footers (the owner's name and address, "page 3 of 8") repeat on every page.
+// They are taken out of the body, so they don't end up inside tables that cross a page break.
+const KEEP_AT_EDGE = /^(?:פרק|חלק)\s|לא קיימים נתונים|^עמלות|^סה"כ|^אין$/;
+
 function allLines(pages) {
-  const out = [];
-  pages.forEach((p, i) => out.push(...buildLines(p.items || p, i)));
-  return out;
+  const per = pages.map((p, i) => buildLines(p.items || p, i));
+  const n = per.length;
+  const key = (t) => t.replace(/\d/g, "0").replace(/\s+/g, " ").trim();
+  const edgeOf = (ls) => new Set([...ls.slice(0, 4), ...ls.slice(-4)]);
+  const count = new Map();
+  if (n >= 2) {
+    for (const ls of per) {
+      const keys = new Set([...edgeOf(ls)].map((l) => key(l.text)));
+      for (const k of keys) count.set(k, (count.get(k) || 0) + 1);
+    }
+  }
+  const limit = n >= 3 ? Math.max(3, Math.ceil(n * 0.5)) : 2;
+  const body = [];
+  const edges = [];
+  for (const ls of per) {
+    const edge = edgeOf(ls);
+    for (const l of ls) {
+      const repeated = n >= 2 && edge.has(l) && (count.get(key(l.text)) || 0) >= limit && !KEEP_AT_EDGE.test(l.text);
+      (repeated ? edges : body).push(l);
+    }
+  }
+  return { body, edges };
 }
 
 const KEYWORDS = ["עמלות", "חשבון", "ריבית", "יתרה", "אשראי", "הלוואות", "בנק"];
@@ -128,19 +184,60 @@ const CHAPTERS = {
   "ח": "glossary",
 };
 
-function findSections(lines) {
-  // The table of contents on page 1 lists every chapter; the real chapter starts
-  // at the LAST occurrence of its heading.
+// A chapter heading must carry its own title. This keeps out lines such as the glossary entry
+// "פרק ה' - שיעור תשואה שנתי ..." that only mention a chapter.
+const CHAPTER_TITLE = {
+  account: /עובר ושב|עו"ש|כללי/,
+  deposits: /פיקדונות|פקדונות|חסכונות|חיסכון/,
+  credit: /אשראי|הלוואות/,
+  debits: /זיכויים|חיובים/,
+  assets: /נכסים|התחייבויות/,
+  fees: /עמלות/,
+  cards: /כרטיס/,
+  glossary: /מילון|מונחים/,
+};
+
+// The short report ("דוח מקוצר") has parts (חלק א'-ג') and numbered sub-sections ("2. פיקדונות").
+const SHORT_SUBS = [
+  ["deposits", /^(?:פיקדונות|פקדונות)/],
+  ["credit", /^אשראי/],
+  ["fees", /^עמלות/],
+  ["accountMore", /^נתוני עו"ש/],
+];
+
+function findSections(lines, short) {
+  // The table of contents lists every chapter; the real chapter starts at the LAST occurrence of its heading.
   const marks = [];
   lines.forEach((l, idx) => {
     const m = l.text.match(/^פרק\s*([א-ח])['"]?\s*-?\s*(.*)$/);
-    if (m) marks.push({ idx, key: CHAPTERS[m[1]] || m[1], title: m[2] });
-    const s = l.text.match(/^חלק\s*([א-ה])['"]?\s*(\d)?\s*[-–]?\s*(.*)$/);
-    if (s) marks.push({ idx, key: "short_" + s[1] + (s[2] || ""), title: s[3] });
+    if (m) {
+      const key = CHAPTERS[m[1]];
+      if (key && CHAPTER_TITLE[key].test(m[2]) && m[2].length < 60) marks.push({ idx, key });
+      return;
+    }
+    const s = l.text.match(/^חלק\s*([א-ה])['"]?\s*-?\s*(.*)$/);
+    if (s) {
+      marks.push({ idx, key: "part_" + s[1] });
+      return;
+    }
+    if (short) {
+      const n = l.text.match(/^(?:\.\s*\d|\d\s*\.)\s*(.+)$/);
+      if (n && n[1].length < 40) {
+        const sub = SHORT_SUBS.find(([, re]) => re.test(n[1]));
+        if (sub) marks.push({ idx, key: sub[0] });
+      }
+    }
   });
   const last = new Map();
   for (const m of marks) last.set(m.key, m);
-  const starts = [...last.values()].sort((a, b) => a.idx - b.idx);
+  let starts = [...last.values()].sort((a, b) => a.idx - b.idx);
+  // A chapter with no content of its own is listed only in the table of contents. Its last heading
+  // then comes before a heading of an earlier chapter, so it is dropped.
+  const order = Object.values(CHAPTERS);
+  starts = starts.filter((m, i) => {
+    const k = order.indexOf(m.key);
+    return k < 0 || !starts.slice(i + 1).some((n) => order.indexOf(n.key) >= 0 && order.indexOf(n.key) < k);
+  });
   const sections = {};
   starts.forEach((m, i) => {
     const end = i + 1 < starts.length ? starts[i + 1].idx : lines.length;
@@ -151,9 +248,11 @@ function findSections(lines) {
 
 // ---------- helpers on lines ----------
 
+const wordsOf = (line) => line.words || line.items;
+
 function numTokens(line) {
   const out = [];
-  for (const it of line.items) {
+  for (const it of wordsOf(line)) {
     for (const t of it.str.split(" ")) {
       if (isNumToken(t)) out.push({ raw: t, value: parseNum(t), dec: decimals(t), x: it.x + it.w / 2 });
     }
@@ -175,17 +274,66 @@ function amountAfterColon(text) {
   return lastNumber(text);
 }
 
-function labelX(line, re) {
-  const it = line.items.find((i) => re.test(i.str));
-  return it ? it.x + it.w / 2 : null;
+// The first number written right after a label ("יתרת עו"ש 45,974.97 ILS ...").
+function numAfter(text, re) {
+  const m = re.exec(text);
+  if (!m) return null;
+  const n = numbersIn(text.slice(m.index + m[0].length));
+  return n.length ? n[0].value : null;
 }
 
-function nearestByX(tokens, x) {
-  let best = null;
-  for (const t of tokens) {
-    if (!best || Math.abs(t.x - x) < Math.abs(best.x - x)) best = t;
+function percentIn(text) {
+  const m = text.match(/(-?\d+(?:\.\d+)?)\s*%/) || text.match(/%\s*(-?\d+(?:\.\d+)?)/);
+  return m ? Number(m[1]) : null;
+}
+
+// Horizontal center of the words that a label (which may span several words) covers.
+function labelX(line, re) {
+  const ws = wordsOf(line);
+  let pos = 0;
+  const spans = ws.map((w) => {
+    const s = pos;
+    pos += w.str.length + 1;
+    return { s, e: s + w.str.length, w };
+  });
+  const m = re.exec(ws.map((w) => w.str).join(" "));
+  if (!m) return null;
+  const a = m.index;
+  const b = m.index + m[0].length;
+  const hit = spans.filter((sp) => sp.e > a && sp.s < b);
+  if (!hit.length) return null;
+  const left = Math.min(...hit.map((h) => h.w.x));
+  const right = Math.max(...hit.map((h) => h.w.x + h.w.w));
+  return (left + right) / 2;
+}
+
+// Read a table row under a header: each number goes to the column label closest to it.
+function readRow(header, row, spec) {
+  const labels = spec.map(([k, re]) => ({ k, x: labelX(header, re) })).filter((l) => l.x != null);
+  const toks = numTokens(row);
+  const out = {};
+  if (labels.length < 2) {
+    // no usable labels: right-to-left order
+    spec.forEach(([k], i) => { if (toks[i]) out[k] = toks[i].value; });
+    return out;
   }
-  return best;
+  const best = {};
+  for (const t of toks) {
+    let near = null;
+    for (const l of labels) if (!near || Math.abs(l.x - t.x) < Math.abs(near.x - t.x)) near = l;
+    const d = Math.abs(near.x - t.x);
+    if (!best[near.k] || d < best[near.k].d) best[near.k] = { v: t.value, d };
+  }
+  for (const [k, o] of Object.entries(best)) out[k] = o.v;
+  return out;
+}
+
+// The first line after `i` that holds an amount (a number with decimals).
+function valueRowAfter(ls, i, ahead = 4) {
+  for (let j = i + 1; j < Math.min(ls.length, i + 1 + ahead); j++) {
+    if (numTokens(ls[j]).some((t) => t.dec >= 2)) return ls[j];
+  }
+  return null;
 }
 
 // ---------- bank + meta ----------
@@ -198,10 +346,11 @@ const word = (w) => W0 + w + W1;
 
 const BANKS = [
   ["הפועלים", new RegExp("הפועלים|bankhapoalim|poalim", "gi")],
-  ["לאומי", new RegExp(word("לאומי") + "|leumi\\.co\\.il", "gi")],
+  ["לאומי", new RegExp(word("לאומי") + "|leumi\\.co\\.il|" + word("פפר") + "|pepper", "gi")],
   ["דיסקונט", new RegExp("דיסקונט|discountbank", "gi")],
   ["מזרחי טפחות", new RegExp("מזרחי|טפחות|mizrahi", "gi")],
   ["הבינלאומי", new RegExp("הבינלאומי|fibi", "gi")],
+  ["אוצר החייל", new RegExp("אוצר החייל|bankotsar", "gi")],
   ["מרכנתיל", new RegExp("מרכנתיל|mercantile", "gi")],
   ["ירושלים", new RegExp("בנק ירושלים|bankjerusalem", "gi")],
   ["יהב", new RegExp(word("יהב") + "|bank-yahav", "gi")],
@@ -210,7 +359,43 @@ const BANKS = [
   ["פאג\"י", new RegExp('פאג"י|פועלי אגודת', "gi")],
 ];
 
-function detectBank(text) {
+// Israeli bank numbers (the first part of an account number).
+const BANK_CODES = {
+  4: "יהב",
+  10: "לאומי",
+  11: "דיסקונט",
+  12: "הפועלים",
+  14: "אוצר החייל",
+  17: "מרכנתיל",
+  18: "וואן זירו",
+  20: "מזרחי טפחות",
+  31: "הבינלאומי",
+  46: "מסד",
+  52: "פאג\"י",
+  54: "ירושלים",
+};
+
+function bankFromCode(text, edges) {
+  const labeled = [
+    /מס['.]?\s*בנק:?\s*,?\s*(\d{1,3})(?!\d)/,
+    /מס['.]?\s*לקוח:?\s*(\d{2})-\d{3}-/,
+    /מס['.]?\s*חשבון,\s*מס['.]?\s*בנק\s*ומס['.]?\s*סניף\s*(\d{1,3})\//,
+  ];
+  for (const re of labeled) {
+    const m = text.match(re);
+    if (m && BANK_CODES[Number(m[1])]) return BANK_CODES[Number(m[1])];
+  }
+  // a page header or footer that starts with the account number: "014-350-123456"
+  for (const l of edges) {
+    const m = l.text.match(/(?:^|\s)0?(\d{2})-\d{3}-\d{4,9}(?:\s|$)/);
+    if (m && BANK_CODES[Number(m[1])]) return BANK_CODES[Number(m[1])];
+  }
+  return null;
+}
+
+function detectBank(text, edges = []) {
+  const byCode = bankFromCode(text, edges);
+  if (byCode) return byCode;
   // Take the bank named most often (other banks show up in transfers).
   // "ביטוח לאומי" (National Insurance) and "לאומי קארד" are not Bank Leumi.
   const t = text.replace(/ב(?:י)?טוח לאומי|לאומי קארד|ב"ל/g, " ");
@@ -225,25 +410,46 @@ function detectBank(text) {
 const CARD_COMPANIES = [
   ["כאל", new RegExp('כ\\.א\\.ל|' + word("כאל") + "|ויזה כאל|דיינרס")],
   ["ישראכרט", new RegExp("ישראכרט|ישרכארט|isracard|אמריקן אקספרס", "i")],
-  ["מקס", new RegExp(word("מקס") + "|max it|לאומי קארד", "i")],
+  ["מקס", new RegExp(word("מקס") + "|max it|(?:^|[^a-z])max(?:[^a-z]|$)|לאומי קארד", "i")],
 ];
+
+function companiesIn(lines, into) {
+  for (const l of lines) {
+    for (const [name, re] of CARD_COMPANIES) if (re.test(l.text)) into.add(name);
+  }
+}
 
 // ---------- the banking ID report ----------
 
+const TYPE_RE = /(?:דו"ח|דוח)\s*(?:שנתי\s*)?(מקוצר|מפורט|מורחב)/;
+
+// The page counter: "עמוד 3 מתוך 11" or "1/3".
+function pageCounters(lines) {
+  const out = [];
+  for (const l of lines) {
+    const m = l.text.match(/עמוד\s*(\d{1,3})\s*מתוך\s*(\d{1,3})/) || l.text.match(/^(\d{1,2})\s*\/\s*(\d{1,2})$/);
+    if (m && Number(m[1]) >= 1 && Number(m[1]) <= Number(m[2])) out.push({ page: l.page, n: Number(m[1]), of: Number(m[2]) });
+  }
+  return out;
+}
+
 export function parseBankReport(pages) {
-  let lines = allLines(pages);
+  let { body: lines, edges } = allLines(pages);
   let visual = false;
   if (looksVisual(lines)) {
     visual = true;
-    lines = lines.map((l) => {
-      const items = l.items.map((i) => ({ ...i, str: fixVisualOrder(i.str) }));
-      return { ...l, items, text: normText(fixVisualOrder(l.text)), tokens: items.flatMap((i) => i.str.split(" ")) };
-    });
+    const fix = (l) => {
+      const words = wordsOf(l).map((w) => ({ ...w, str: fixVisualOrder(w.str) }));
+      return { ...l, words, text: normText(fixVisualOrder(l.text)), tokens: words.flatMap((w) => w.str.split(" ")) };
+    };
+    lines = lines.map(fix);
+    edges = edges.map(fix);
   }
   const fullText = lines.map((l) => l.text).join("\n");
+  const allText = fullText + "\n" + edges.map((l) => l.text).join("\n");
   const found = new Set(); // which fields came from the file
   const model = {
-    meta: { bank: detectBank(fullText), year: null, type: null, visual },
+    meta: { bank: detectBank(allText, edges), year: null, type: null, visual, pages: pages.length, totalPages: null, missingPages: [] },
     account: { balance: null, avgBalance: null, avgRate: null, interestNet: null },
     overdraft: { interestPaid: null, rate: null, avgDebit: null },
     credit: { lineUsed: null, lineLimit: null, lineRate: null },
@@ -259,45 +465,96 @@ export function parseBankReport(pages) {
   };
 
   // year and report type
-  const ym = fullText.match(/ליום\s*,?\s*31\/12\/(\d{2,4})/) || fullText.match(/31\/12\/(\d{2,4})/);
+  const ym = allText.match(/לשנת\s*(20\d\d)/) || allText.match(/ליום\s*,?\s*\(?\s*31\/12\/(\d{2,4})/) || allText.match(/31\/12\/(20\d\d|\d\d)(?!\d)/);
   if (ym) model.meta.year = ym[1].length === 2 ? 2000 + Number(ym[1]) : Number(ym[1]);
-  if (/דוח שנתי מפורט|דו"ח שנתי מפורט|מורחב/.test(fullText)) model.meta.type = "detailed";
-  else if (/מקוצר/.test(fullText)) model.meta.type = "short";
+  const tm = fullText.match(TYPE_RE) || allText.match(TYPE_RE);
+  if (tm) model.meta.type = tm[1] === "מקוצר" ? "short" : "detailed";
+  const short = model.meta.type === "short";
 
-  const sec = findSections(lines);
+  // pages missing from the file (a report printed or saved without its first pages)
+  const counters = pageCounters([...edges, ...lines]);
+  if (counters.length) {
+    const total = Math.max(...counters.map((c) => c.of));
+    if (total > pages.length && total <= 80) {
+      model.meta.totalPages = total;
+      const seen = new Set(counters.map((c) => c.n));
+      const pagesWithCounter = new Set(counters.map((c) => c.page));
+      if (pagesWithCounter.size === pages.length) {
+        for (let p = 1; p <= total; p++) if (!seen.has(p)) model.meta.missingPages.push(p);
+      }
+    }
+  }
+
+  const sec = findSections(lines, short);
   model.sections = Object.keys(sec);
+  if (!model.meta.type && Object.keys(sec).some((k) => CHAPTER_TITLE[k])) model.meta.type = "detailed";
+
+  const setAccount = (vals) => {
+    for (const [k, v] of Object.entries(vals)) {
+      if (v != null && k in model.account) { model.account[k] = v; found.add("account." + k); }
+    }
+  };
 
   // ---- chapter A: current account ----
+  const ACCOUNT_SPEC = [
+    ["balance", /יתרת עו"ש/],
+    ["avgBalance", /יתרה חודשית/],
+    ["avgRate", /שיעור ריבית/],
+    ["interestNet", /סך הכנסות|הוצאות מריבית/],
+  ];
   const acc = sec.account || [];
   for (let i = 0; i < acc.length; i++) {
     const l = acc[i];
     if (/יתרת עו"ש ליום/.test(l.text) && /ממוצע/.test(l.text)) {
-      const xs = {
-        balance: labelX(l, /יתרת עו"ש/),
-        avgBalance: labelX(l, /יתרה חודשית/),
-        avgRate: labelX(l, /שיעור ריבית/),
-        interestNet: labelX(l, /סך הכנסות|הוצאות/),
-      };
-      for (let j = i + 1; j < Math.min(acc.length, i + 5); j++) {
-        const toks = numTokens(acc[j]);
-        if (toks.length >= 3) {
-          for (const [k, x] of Object.entries(xs)) {
-            if (x == null) continue;
-            const t = nearestByX(toks, x);
-            if (t) { model.account[k] = t.value; found.add("account." + k); }
-          }
-          // fall back to plain right-to-left order when labels were not found
-          if (xs.balance == null && toks.length >= 4) {
-            ["balance", "avgBalance", "avgRate", "interestNet"].forEach((k, n) => {
-              model.account[k] = toks[n].value; found.add("account." + k);
-            });
-          }
-          break;
-        }
-      }
+      const row = valueRowAfter(acc, i);
+      if (row) setAccount(readRow(l, row, ACCOUNT_SPEC));
       break;
     }
   }
+
+  // ---- short report: balances (part B) and activity (part C) ----
+  if (short) {
+    for (const l of sec.part_ב || []) {
+      const t = l.text;
+      const bal = numAfter(t, /יתרת עו"ש/);
+      if (bal != null && model.account.balance == null) setAccount({ balance: bal });
+      const lim = numAfter(t, /מסגרת אשראי בחשבון (?:ה)?עובר ושב/);
+      if (lim != null) { model.credit.lineLimit = lim; found.add("credit.lineLimit"); }
+      const mort = numAfter(t, /הלוואות לדיור/);
+      if (mort) { model.mortgageBalance = Math.abs(mort); found.add("mortgageBalance"); }
+      const other = numAfter(t, /הלוואות אחרות/);
+      if (other) model.loans.push({ name: "הלוואות אחרות", balance: Math.abs(other), rate: null, monthsLeft: null, fromFile: true });
+    }
+    const pc = sec.part_ג || [];
+    let creditRows = false;
+    for (let i = 0; i < pc.length; i++) {
+      const t = pc[i].text;
+      if (/יתרה חודשית ממוצעת/.test(t) && /שיעור ריבית/.test(t)) {
+        const row = pc.slice(i + 1, i + 4).find((r) => /^עו"ש/.test(r.text) && numTokens(r).length);
+        if (row && model.account.avgBalance == null) {
+          setAccount(readRow(pc[i], row, ACCOUNT_SPEC.slice(1)));
+        }
+      } else if (/^מסגרות אשראי מנוצלות/.test(t)) {
+        creditRows = true;
+      } else if (creditRows && /^עו"ש/.test(t)) {
+        creditRows = false;
+        const n = numbersIn(t);
+        if (n.length && n[0].value) { model.overdraft.avgDebit = Math.abs(n[0].value); found.add("overdraft.avgDebit"); }
+        if (n.length >= 2 && n[n.length - 1].value) { model.overdraft.interestPaid = Math.abs(n[n.length - 1].value); found.add("overdraft.interestPaid"); }
+        if (n.length >= 3 && n[1].value > 0 && n[1].value < 40) { model.overdraft.rate = n[1].value; found.add("overdraft.rate"); }
+      } else if (/^סך הלוואות לדיור/.test(t) && model.mortgageBalance == null) {
+        const n = numbersIn(t);
+        if (n.length && n[0].value) { model.mortgageBalance = Math.abs(n[0].value); found.add("mortgageBalance"); }
+      } else if (/^סך הלוואות אחרות/.test(t) && !model.loans.length) {
+        const n = numbersIn(t);
+        if (n.length && n[0].value) model.loans.push({ name: "הלוואות אחרות", balance: Math.abs(n[0].value), rate: null, monthsLeft: null, fromFile: true });
+      } else if (/^תיק ני"ע/.test(t)) {
+        const n = numbersIn(t);
+        if (n.length && n[0].value > 0) { model.securities.avgValue = n[0].value; found.add("securities.avgValue"); }
+      }
+    }
+  }
+
   const a = model.account;
   if (a.avgBalance != null && a.avgBalance < 0) {
     model.overdraft.avgDebit = Math.abs(a.avgBalance);
@@ -314,37 +571,75 @@ export function parseBankReport(pages) {
 
   // ---- chapter C: credit ----
   const cr = sec.credit || [];
+  // loans that are not housing loans, one block each: "הלוואה 1 מתוך 2"
+  const loanStarts = [];
+  cr.forEach((l, i) => { if (/^הלוואה\s*\d+\s*מתוך\s*\d+/.test(l.text)) loanStarts.push(i); });
+  loanStarts.forEach((s, k) => {
+    const block = cr.slice(s, k + 1 < loanStarts.length ? loanStarts[k + 1] : cr.length);
+    let nominal = null;
+    let adjusted = null;
+    let balance = null;
+    let principal = null;
+    let end = null;
+    for (const l of block) {
+      const t = l.text;
+      if (/שיעור ריבית נומינלית/.test(t) && nominal == null) nominal = percentIn(t);
+      else if (/שיעור ריבית מתואמת/.test(t) && adjusted == null) adjusted = percentIn(t);
+      else if (/^סה"כ יתרות/.test(t) && balance == null) {
+        const n = numbersIn(t);
+        if (n.length) balance = Math.abs(n[0].value);
+      } else if (/^קרן ההלוואה/.test(t) && principal == null) {
+        const n = numbersIn(t);
+        if (n.length) principal = Math.abs(n[0].value);
+      } else if (/^מועד פירעון/.test(t) && !end) {
+        const d = t.match(/(\d{1,2})\/(\d{1,2})\/(\d{4})/);
+        if (d) end = { m: Number(d[2]), y: Number(d[3]) };
+      }
+    }
+    const bal = balance ?? principal;
+    if (!bal) return;
+    let monthsLeft = null;
+    if (end && model.meta.year) {
+      const m = (end.y - model.meta.year) * 12 + (end.m - 12);
+      if (m > 0) monthsLeft = m;
+    }
+    model.loans.push({ name: `הלוואה ${k + 1}`, balance: bal, rate: adjusted ?? nominal, monthsLeft, fromFile: true });
+  });
   for (const l of cr) {
     if (/ניצול מסגרת אשראי/.test(l.text)) {
       const v = amountAfterColon(l.text);
       if (v != null) { model.credit.lineUsed = v; found.add("credit.lineUsed"); }
     } else if (/יתרת הלוואות לדיור/.test(l.text)) {
       const v = amountAfterColon(l.text);
-      if (v != null) { model.mortgageBalance = v; found.add("mortgageBalance"); }
+      if (v != null && v !== 0) { model.mortgageBalance = Math.abs(v); found.add("mortgageBalance"); }
+    } else if (/יתרת הלוואות אחרות/.test(l.text)) {
+      const v = amountAfterColon(l.text);
+      if (v && !loanStarts.length) model.loans.push({ name: "הלוואות אחרות", balance: Math.abs(v), rate: null, monthsLeft: null, fromFile: true });
     } else if (/מסגרת/.test(l.text) && /ריבית|%/.test(l.text)) {
       const nums = numbersIn(l.text);
       const rate = nums.find((n) => n.value > 0 && n.value < 40 && n.dec >= 2);
       const limit = nums.filter((n) => n.value >= 500).sort((x, y) => y.value - x.value)[0];
       if (limit) { model.credit.lineLimit = limit.value; found.add("credit.lineLimit"); }
       if (rate) { model.credit.lineRate = rate.value; found.add("credit.lineRate"); }
-    } else if (/הלוואה|הלוואות/.test(l.text) && !/לדיור/.test(l.text) && /\d{2}\/\d{2}\/\d{2,4}/.test(l.text)) {
+    } else if (!loanStarts.length && /הלוואה|הלוואות/.test(l.text) && !/לדיור/.test(l.text) && /\d{2}\/\d{2}\/\d{2,4}/.test(l.text)) {
       const nums = numbersIn(l.text);
       const rate = nums.find((n) => n.value > 0 && n.value < 40 && n.dec >= 2 && n.value !== Math.round(n.value));
       const bal = nums.filter((n) => n.value >= 500).sort((x, y) => y.value - x.value)[0];
       if (bal) model.loans.push({ name: "הלוואה", balance: bal.value, rate: rate ? rate.value : null, monthsLeft: null, fromFile: true });
     }
   }
+  if (model.loans.length) found.add("loans");
 
-  // ---- chapter D: debits by authorization -> card companies ----
-  const deb = sec.debits || [];
+  // ---- card companies: direct debits (chapter D), card credit lines (chapter C), bank cards (chapter G) ----
   const companies = new Set();
-  for (const l of deb) {
-    for (const [name, re] of CARD_COMPANIES) if (re.test(l.text)) companies.add(name);
-  }
+  companiesIn(sec.debits || [], companies);
+  companiesIn(cr, companies);
+  companiesIn(sec.cards || [], companies);
   model.cards.companies = [...companies];
 
   // ---- chapter E: securities ----
   const as = sec.assets || [];
+  let valueX = null;
   for (let i = 0; i < as.length; i++) {
     const l = as[i];
     if (/יתרת תיק ניירות ערך חודשית ממוצעת/.test(l.text)) {
@@ -353,46 +648,49 @@ export function parseBankReport(pages) {
       const v = own != null && own > 100 ? own : next.length ? next[0].value : null;
       if (v != null) { model.securities.avgValue = v; found.add("securities.avgValue"); }
     }
+    if (/שווי (?:אחזקה|החזקה)/.test(l.text) && !/^"/.test(l.text) && !/:$/.test(l.text)) valueX = labelX(l, /שווי (?:אחזקה|החזקה)/);
     if (/^סה"כ תיק:?/.test(l.text) || /סה"כ תיק:/.test(l.text)) {
       const toks = numTokens(l);
       const two = toks.filter((t) => t.dec === 2);
-      if (two.length) { model.securities.value = two[0].value; found.add("securities.value"); }
+      let v = null;
+      if (valueX != null && two.length) {
+        v = two.reduce((b, t) => (!b || Math.abs(t.x - valueX) < Math.abs(b.x - valueX) ? t : b), null).value;
+      } else if (two.length) v = two[0].value;
+      if (v != null) { model.securities.value = v; found.add("securities.value"); }
     }
   }
 
   // ---- chapter F: fees ----
   const fe = sec.fees || [];
+  const secStart = fe.findIndex((l) => /קנייה,? מכירה,? פדיון ודמי ניהול/.test(l.text) && !/למעט/.test(l.text));
+  const general = secStart >= 0 ? fe.slice(0, secStart) : fe;
+  // securities fees (custody)
+  for (const l of secStart >= 0 ? fe.slice(secStart + 1) : []) {
+    const t = l.text;
+    if (/סה"כ שנתי/.test(t)) {
+      const v = lastNumber(t);
+      if (v != null) {
+        model.securities.custodyFee = (model.securities.custodyFee || 0) + v;
+        found.add("securities.custodyFee");
+      }
+    } else {
+      const toks = numTokens(l);
+      const rate = toks.find((x) => x.dec === 2 && x.value > 0 && x.value < 3);
+      const big = toks.find((x) => x.value > 1000);
+      if (rate && big && toks.length >= 3) {
+        model.securities.custodyRate = Math.max(model.securities.custodyRate || 0, rate.value);
+        found.add("securities.custodyRate");
+      }
+    }
+  }
+  // Layout 1 (Hapoalim): "• fee name" and then "שנתי: amount".
+  let fees = [];
   let group = null;
   let current = null;
-  let inSecurities = false;
-  const fees = [];
-  for (let i = 0; i < fe.length; i++) {
-    const l = fe[i];
+  for (const l of general) {
     const t = l.text;
-    if (/קנייה,? מכירה,? פדיון ודמי ניהול/.test(t) && !/למעט/.test(t)) { inSecurities = true; current = null; continue; }
-    if (inSecurities) {
-      if (/סה"כ שנתי/.test(t)) {
-        const v = lastNumber(t);
-        if (v != null) {
-          model.securities.custodyFee = (model.securities.custodyFee || 0) + v;
-          found.add("securities.custodyFee");
-        }
-      } else {
-        const toks = numTokens(l);
-        const rate = toks.find((x) => x.dec === 2 && x.value > 0 && x.value < 3);
-        const big = toks.find((x) => x.value > 1000);
-        if (rate && big && toks.length >= 3) {
-          model.securities.custodyRate = Math.max(model.securities.custodyRate || 0, rate.value);
-          found.add("securities.custodyRate");
-        }
-      }
-      continue;
-    }
-    if (/^עמלות\s/.test(t) && !/המשך|כללי|למעט/.test(t) && numbersIn(t).length === 0) {
-      group = t.replace(/:$/, "");
-      continue;
-    }
-    if (/^•/.test(t) || /^[••]/.test(l.items[0]?.str || "")) {
+    if (isGroupHeading(t)) { group = t.replace(/:$/, ""); continue; }
+    if (/^•/.test(t) || /^[••]/.test(wordsOf(l)[0]?.str || "")) {
       current = { name: t.replace(/^•\s*/, "").slice(0, 90), group, annual: null, fromFile: true };
       fees.push(current);
       continue;
@@ -400,18 +698,18 @@ export function parseBankReport(pages) {
     if (current && current.annual == null && /^שנתי:?/.test(t)) {
       const v = lastNumber(t);
       if (v != null) current.annual = v;
-      continue;
-    }
-    if (/סה"כ לתקופה/.test(t)) {
-      const v = lastNumber(t);
-      if (v != null) { model.feeTotal = v; found.add("feeTotal"); }
     }
   }
-  // short report or other layouts: "label ..... amount" lines
-  if (!fees.length) {
-    for (const l of fe) {
+  fees = fees.filter((f) => f.annual != null);
+  // Layout 2 (most banks): a table with a row per fee and a total row ("סה"כ לתקופה").
+  const table = readFeeTable(general);
+  if (!fees.length) fees = table.fees;
+  if (table.total != null) { model.feeTotal = table.total; found.add("feeTotal"); }
+  // Layout 3: "label ..... amount" lines
+  if (!fees.length && table.total == null) {
+    for (const l of general) {
       const nums = numbersIn(l.text);
-      if (nums.length === 1 && HEB.test(l.text) && !/סה"כ|מחצית|גובה עמלה/.test(l.text)) {
+      if (nums.length === 1 && HEB.test(l.text) && !/סה"כ|מחצית|גובה עמלה|עמוד|מתוך/.test(l.text)) {
         fees.push({ name: l.text.replace(nums[0].raw, "").replace(/[:.\s]+$/, "").trim(), group: null, annual: nums[0].value, fromFile: true });
       }
     }
@@ -442,6 +740,92 @@ export function parseBankReport(pages) {
 
   model.recognized = !!(model.meta.type || model.sections.length >= 2 || found.size >= 3);
   return model;
+}
+
+function isGroupHeading(t) {
+  return /^עמלות\s/.test(t) && !/המשך|כללי|למעט/.test(t) && numbersIn(t).length === 0;
+}
+
+// Words of the column headings in fee tables; a line made of them is not part of a fee name.
+const FEE_HEAD = /שם העמלה|גובה|מחצית|ששולם|שבוצעו|עסקה|בגין|פעולות|\(סכום|\)סכום|שיעור\(|שיעור\)|^שנתי$|^עמלה מס|^בפועל$/;
+const CURRENCY = /\s*(?:₪|ILS|ש"ח|NIS)\s*/g;
+
+// Fee tables: each fee is a row of numbers; the yearly amount sits in the same column as the
+// yearly total on the "סה"כ" row. A long fee name wraps onto lines above or below its row.
+function readFeeTable(lines) {
+  const isTotal = (t) => /^סה"כ(?:\s*לתקופה)?(?:[\s:]|$)/.test(t) && numbersIn(t).length > 0;
+  const totals = lines.filter((l) => isTotal(l.text));
+  const colOf = (l) => {
+    const toks = numTokens(l);
+    return toks.length ? Math.min(...toks.map((t) => t.x)) : null;
+  };
+  const colX = totals.length ? colOf(totals[totals.length - 1]) : null;
+  const out = { fees: [], total: null };
+  if (colX == null) return out;
+  const near = (l) => {
+    let best = null;
+    for (const t of numTokens(l)) if (!best || Math.abs(t.x - colX) < Math.abs(best.x - colX)) best = t;
+    return best && Math.abs(best.x - colX) <= 35 ? best : null;
+  };
+  out.total = near(totals[totals.length - 1])?.value ?? null;
+
+  // Walk the table: rows, wrapped name parts ("orphans") and group headings.
+  const items = [];
+  let group = null;
+  for (const l of lines) {
+    const t = l.text;
+    if (isTotal(t)) { items.push({ kind: "break" }); continue; }
+    if (isGroupHeading(t)) { group = t.replace(/:$/, ""); items.push({ kind: "break" }); continue; }
+    if (/מחצית|^עמלות\s*-\s*כללי|למעט/.test(t)) continue;
+    const toks = numTokens(l);
+    if (toks.length) {
+      const v = near(l);
+      if (!v) continue;
+      const name = t.split(" ").filter((w) => !isNumToken(w)).join(" ").replace(CURRENCY, " ").replace(/\s+/g, " ").trim();
+      // right edge of the numbers: a name part must sit to the right of it
+      const numRight = Math.max(...wordsOf(l).filter((w) => /\d/.test(w.str) || /^(?:₪|ILS|ש"ח|NIS)$/.test(w.str)).map((w) => w.x + w.w));
+      items.push({ kind: "row", line: l, value: v.value, own: HEB.test(name) ? name : "", parts: [], group, numRight });
+    } else if (HEB.test(t) && !FEE_HEAD.test(t) && t.length < 60) {
+      items.push({ kind: "orphan", line: l, text: t, left: Math.min(...wordsOf(l).map((w) => w.x)) });
+    }
+  }
+  // Give each wrapped name part to a row: the row above if it already has a name of its own
+  // (names written from the top of the cell); a row with no name of its own takes the parts
+  // around it (names centered in the cell). Between two such rows, the closer one wins.
+  for (let i = 0; i < items.length; i++) {
+    const it = items[i];
+    if (it.kind !== "orphan") continue;
+    let up = null;
+    let down = null;
+    for (let j = i - 1; j >= 0; j--) { if (items[j].kind === "break") break; if (items[j].kind === "row") { up = items[j]; break; } }
+    for (let j = i + 1; j < items.length; j++) { if (items[j].kind === "break") break; if (items[j].kind === "row") { down = items[j]; break; } }
+    let to = null;
+    if (up && !down) to = up;
+    else if (down && !up) to = down;
+    else if (up && down) {
+      if (up.own && down.own) to = up;
+      else if (!up.own && down.own) to = up;
+      else {
+        const sameUp = up.line.page === it.line.page;
+        const sameDown = down.line.page === it.line.page;
+        if (sameUp && sameDown) to = Math.abs(up.line.y - it.line.y) <= Math.abs(down.line.y - it.line.y) ? up : down;
+        else to = sameDown ? down : up;
+      }
+    }
+    // text inside the number columns ("חישוב תקופתי") is not part of the name
+    if (to && it.left > to.numRight - 2) to.parts.push(it);
+  }
+  for (const r of items) {
+    if (r.kind !== "row") continue;
+    const pieces = [...r.parts.map((p) => ({ y: p.line.y, page: p.line.page, text: p.text })), { y: r.line.y, page: r.line.page, text: r.own }]
+      .filter((p) => p.text)
+      .sort((a, b) => a.page - b.page || b.y - a.y);
+    let name = "";
+    for (const p of pieces) name = !name ? p.text : /[-/]$/.test(name) ? name + p.text : name + " " + p.text;
+    if (!name) continue;
+    out.fees.push({ name: name.replace(/ח-ן/g, "חשבון").slice(0, 90), group: r.group, annual: r.value, fromFile: true });
+  }
+  return out;
 }
 
 export function categorizeFee(f) {

@@ -45,7 +45,7 @@ export function fromParsed(m) {
   d.feeTotal = m.feeTotal;
   d.cards.companies = m.cards.companies.slice();
   d.cards.entries = m.cards.companies.map((c) => ({ company: c, monthlyFee: "", fxSpend: "", fxRate: "", creditInterest: "", checked: false }));
-  d.loans = m.loans.map((l) => ({ name: l.name || "", balance: l.balance ?? "", rate: l.rate ?? "", years: "", source: "report" }));
+  d.loans = m.loans.map((l) => ({ name: l.name || "", balance: l.balance ?? "", rate: l.rate ?? "", years: l.monthsLeft ? Math.round((l.monthsLeft / 12) * 10) / 10 : "", source: "report" }));
   d.mortgageBalance = m.mortgageBalance;
   const s = m.securities;
   d.securities = { custodyRate: s.custodyRate ?? "", value: s.value ?? s.avgValue ?? "", avgValue: s.avgValue ?? "", custodyFee: s.custodyFee ?? "" };

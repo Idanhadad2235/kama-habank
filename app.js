@@ -377,7 +377,7 @@ function renderResults() {
       <div class="tile accent"><p class="tiny">בשנה</p><p class="big-num">${big(r.yearly)}</p></div>
       ${r.total > 0 ? `<div class="tile"><p class="muted tiny">עד סוף ההלוואות</p><p class="big-num ink">${big(r.total)}</p></div>` : ""}
     </div>
-    <p class="muted small">${r.findings.length} ממצאים${r.missing.length ? ` · ${r.missing.length} ${r.missing.length === 1 ? "נושא לא נמצא" : "נושאים לא נמצאו"} בדוח` : ""}</p>
+    <p class="muted small">${r.findings.length === 1 ? "ממצא אחד" : r.findings.length + " ממצאים"}${r.missing.length ? ` · ${r.missing.length} ${r.missing.length === 1 ? "נושא לא נמצא" : "נושאים לא נמצאו"} בדוח` : ""}</p>
   </section>
 
   ${r.findings.map(findingCard).join("")}
@@ -497,6 +497,12 @@ async function doAnalyze() {
       return render();
     }
     const notes = [];
+    const mt = model.meta;
+    if (mt.totalPages && mt.totalPages > mt.pages) {
+      const which = mt.missingPages.length && mt.missingPages.length <= 6 ? ` (חסרים עמודים ${mt.missingPages.join(", ")})` : "";
+      notes.push(`שים לב: בקובץ יש רק ${mt.pages} עמודים מתוך ${mt.totalPages} של הדוח${which}, ולכן חלק מהנתונים לא נמצאו. כדאי להוריד את הדוח שוב מאתר הבנק כקובץ PDF (בלי להדפיס אותו) ולהעלות את הקובץ המלא.`);
+    }
+    if (mt.type === "short") notes.push("זה הדוח המקוצר. הוא כולל את העיקר, אבל בדוח השנתי המפורט יש יותר פרטים, ואם תעלה אותו נוכל לבדוק יותר.");
     if (state.files.mortgage) notes.push(await readMortgage(state.files.mortgage, next));
     if (state.adding) {
       state.data = mergeData(state.data, next);
