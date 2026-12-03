@@ -21,14 +21,6 @@ export const CONV_KEY = "kbl_chat_conv";
 export const SEEN_KEY = "kbl_chat_seen";
 export const ADMIN_KEY = "kbl_admin_key";
 
-export const isEmail = (s) => /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(String(s || "").trim());
-export function phoneDigits(s) {
-  let d = String(s || "").replace(/[^\d+]/g, "");
-  if (d.startsWith("+")) d = d.slice(1);
-  if (d.startsWith("972")) d = "0" + d.slice(3);
-  return /^0\d{8,9}$/.test(d) ? d : null;
-}
-
 // ---- test mode: this browser only ----
 const DEMO_KEY = "kbl_demo_inbox";
 const now = () => new Date().toISOString();
@@ -39,11 +31,9 @@ function save(db) { store.set(DEMO_KEY, JSON.stringify(db)); }
 
 const demoBackend = {
   demo: true,
-  async send({ conv, name, contact, topic, text }) {
+  async send({ conv, topic, text }) {
     const db = load();
-    const c = db[conv] || (db[conv] = { name: "", contact: "", topic: "", messages: [] });
-    if (name) c.name = name;
-    if (contact) c.contact = contact;
+    const c = db[conv] || (db[conv] = { topic: "", messages: [] });
     if (topic && !c.topic) c.topic = topic;
     c.messages.push({ from: "visitor", text, time: now() });
     save(db);
@@ -56,7 +46,7 @@ const demoBackend = {
   async adminList() {
     const db = load();
     const conversations = Object.entries(db)
-      .map(([conv, c]) => ({ conv, name: c.name, contact: c.contact, topic: c.topic, messages: c.messages, last: c.messages.length ? c.messages[c.messages.length - 1].time : "" }))
+      .map(([conv, c]) => ({ conv, topic: c.topic, messages: c.messages, last: c.messages.length ? c.messages[c.messages.length - 1].time : "" }))
       .sort((a, b) => (a.last < b.last ? 1 : -1));
     return { ok: true, conversations };
   },
@@ -66,7 +56,7 @@ const demoBackend = {
     if (!c) return { ok: false, error: "not_found" };
     c.messages.push({ from: "owner", text, time: now() });
     save(db);
-    return { ok: true, emailed: false };
+    return { ok: true };
   },
 };
 

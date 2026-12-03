@@ -20,21 +20,29 @@ t("setup creates the sheet, a 32-character admin code, and emails it to the owne
 
 function ready() { const g = createGas(); g.ctx.setup(); g.sent.length = 0; return g; }
 
-t("a visitor message is saved and the owner gets an email with reply-to", () => {
+t("a visitor message is saved and the owner gets an email", () => {
   const g = ready();
-  const r = g.post({ action: "send", conv, name: "דנה", contact: "dana@example.com", topic: "כרטיסי אשראי", text: "שאלה על דמי כרטיס" });
+  const r = g.post({ action: "send", conv, topic: "כרטיסי אשראי", text: "שאלה על דמי כרטיס" });
   assert.deepEqual(r, { ok: true });
   assert.equal(g.rows.length, 2);
-  assert.equal(g.rows[1][2], "visitor");
+  assert.equal(JSON.stringify(g.rows[1].slice(1)), JSON.stringify([conv, "visitor", "כרטיסי אשראי", "שאלה על דמי כרטיס"]));
   assert.equal(g.sent.length, 1);
   assert.equal(g.sent[0].to, "owner@example.com");
-  assert.equal(g.sent[0].replyTo, "dana@example.com");
+  assert.equal(g.sent[0].replyTo, undefined);
   assert.ok(g.sent[0].body.includes("שאלה על דמי כרטיס"));
+  assert.ok(g.sent[0].body.includes("idanhadad2235.github.io/kama-habank/#admin"));
 });
 
-t("the visitor sees only the messages of their own conversation, without contact details", () => {
+t("name and contact fields sent anyway are not stored", () => {
   const g = ready();
-  g.post({ action: "send", conv, contact: "dana@example.com", text: "שלום" });
+  g.post({ action: "send", conv, name: "דנה", contact: "dana@example.com", text: "שלום" });
+  assert.equal(g.rows[1].length, 5);
+  assert.ok(!JSON.stringify(g.rows).includes("dana@example.com"));
+});
+
+t("the visitor sees only the messages of their own conversation", () => {
+  const g = ready();
+  g.post({ action: "send", conv, text: "שלום" });
   g.post({ action: "send", conv: "zzzzzzzzzzzzzzzzzzzz", text: "שיחה אחרת" });
   const r = g.post({ action: "thread", conv });
   assert.equal(r.messages.length, 1);
@@ -51,25 +59,16 @@ t("admin list needs the right code", () => {
   assert.equal(r.conversations.length, 1);
 });
 
-t("owner reply is saved, emailed to a visitor with email, and shows in the visitor's thread", () => {
+t("owner reply is saved, shows in the visitor's thread, and nothing is emailed to anyone", () => {
   const g = ready();
-  g.post({ action: "send", conv, contact: "dana@example.com", text: "שלום" });
+  g.post({ action: "send", conv, text: "שלום" });
   g.sent.length = 0;
-  const r = g.post({ action: "admin_reply", key: g.props.ADMIN_KEY, conv, text: "היי דנה, הנה התשובה" });
-  assert.deepEqual(r, { ok: true, emailed: true });
-  assert.equal(g.sent[0].to, "dana@example.com");
+  const r = g.post({ action: "admin_reply", key: g.props.ADMIN_KEY, conv, text: "היי, הנה התשובה" });
+  assert.deepEqual(r, { ok: true });
+  assert.equal(g.sent.length, 0);
   const th = g.post({ action: "thread", conv });
   assert.equal(th.messages[1].from, "owner");
-  assert.equal(th.messages[1].text, "היי דנה, הנה התשובה");
-});
-
-t("reply to a visitor without email is saved but not emailed", () => {
-  const g = ready();
-  g.post({ action: "send", conv, contact: "050-1234567", text: "שלום" });
-  g.sent.length = 0;
-  const r = g.post({ action: "admin_reply", key: g.props.ADMIN_KEY, conv, text: "תשובה" });
-  assert.deepEqual(r, { ok: true, emailed: false });
-  assert.equal(g.sent.length, 0);
+  assert.equal(th.messages[1].text, "היי, הנה התשובה");
 });
 
 t("reply with a wrong code or to an unknown conversation is refused", () => {
@@ -78,15 +77,16 @@ t("reply with a wrong code or to an unknown conversation is refused", () => {
   assert.equal(g.post({ action: "admin_reply", key: g.props.ADMIN_KEY, conv, text: "a" }).error, "not_found");
 });
 
-t("formulas are stored as text, phone numbers keep their leading zero", () => {
+t("formulas are stored as text, a message of digits keeps its leading zero", () => {
   const g = ready();
-  g.post({ action: "send", conv, name: "=HYPERLINK(\"http://x\")", contact: "0501234567", topic: "+1", text: "-2+3" });
+  g.post({ action: "send", conv, topic: "=HYPERLINK(\"http://x\")", text: "0501234567" });
   const row = g.rows[1];
   assert.ok(row.every((c) => typeof c !== "object"), "no cell may become a formula");
   assert.equal(row[4], "0501234567");
   const list = g.post({ action: "admin_list", key: g.props.ADMIN_KEY });
-  assert.equal(list.conversations[0].contact, "0501234567");
-  assert.equal(list.conversations[0].name, "=HYPERLINK(\"http://x\")");
+  assert.equal(list.conversations[0].topic, "=HYPERLINK(\"http://x\")");
+  g.post({ action: "send", conv, text: "-2+3" });
+  assert.equal(g.rows[2][4], "-2+3");
 });
 
 t("honeypot: a bot that fills the hidden field gets ok, nothing is saved", () => {
@@ -118,7 +118,7 @@ t("bad input is refused: empty text, bad conversation id, unknown action, broken
 t("long text is cut to the limit", () => {
   const g = ready();
   g.post({ action: "send", conv, text: "א".repeat(5000) });
-  assert.equal(g.rows[1][6].length, 2000);
+  assert.equal(g.rows[1][4].length, 2000);
 });
 
 console.log(`\n${n} tests passed`);

@@ -2,24 +2,25 @@
  * כמה הבנק לוקח לי? · תיבת ההודעות של הצ'אט
  *
  * Runs in Google Apps Script, inside a Google Sheet that belongs to the site owner.
- * Visitors' messages are saved in the sheet, the owner gets an email for each new message,
- * and the owner's replies (from the site's #admin page) are saved and emailed to visitors who left an email.
+ * Visitors' messages are saved in the sheet and the owner gets an email for each new message.
+ * The owner replies from the site's #admin page; the reply is saved here and shows in the visitor's chat.
+ * Visitors leave no name, email or phone, and nothing is emailed to them.
  *
  * Setup (once):
  *   1. Create a Google Sheet. Extensions → Apps Script. Paste this file instead of the empty code.
- *   2. Fill SITE_URL below with the site's address.
+ *   2. Check that SITE_URL below is the site's address.
  *   3. Choose the function "setup" and press Run. Approve the permissions.
  *      The admin code is emailed to you (and written to the log).
  *   4. Deploy → New deployment → Web app. Execute as: Me. Who has access: Anyone.
  *      Copy the web app URL into config.js (messagesUrl).
  */
 
-const SITE_URL = ""; // e.g. "https://kama-habank.co.il/"
+const SITE_URL = "https://idanhadad2235.github.io/kama-habank/";
 const SITE_NAME = "כמה הבנק לוקח לי?";
 const SHEET = "הודעות";
-const HEAD = ["זמן", "שיחה", "מי", "שם", "פרטי קשר", "נושא", "הודעה"];
+const HEAD = ["זמן", "שיחה", "מי", "נושא", "הודעה"];
 
-const LIMITS = { text: 2000, reply: 4000, name: 60, contact: 100, topic: 80 };
+const LIMITS = { text: 2000, reply: 4000, topic: 80 };
 const RATE = { perConv: 5, all: 60, windowSec: 600 };
 
 // ---------- setup ----------
@@ -86,22 +87,18 @@ function send_(req) {
   if (!allow_("c_" + conv, RATE.perConv, RATE.windowSec) || !allow_("all", RATE.all, RATE.windowSec)) {
     return { ok: false, error: "rate_limited" };
   }
-  const name = str_(req.name, LIMITS.name);
-  const contact = str_(req.contact, LIMITS.contact);
   const topic = str_(req.topic, LIMITS.topic);
   const time = new Date().toISOString();
-  append_([time, conv, "visitor", name, contact, topic, text]);
+  append_([time, conv, "visitor", topic, text]);
   try {
     const owner = prop_("OWNER_EMAIL");
     if (owner) {
-      const mail = {
+      MailApp.sendEmail({
         to: owner,
         subject: "הודעה חדשה באתר" + (topic ? ": " + topic : ""),
-        body: (name || "בלי שם") + (contact ? " · " + contact : "") + "\n\n" + text + "\n\nלענות: " + adminLink_(),
+        body: text + "\n\nלענות: " + adminLink_(),
         name: SITE_NAME,
-      };
-      if (isEmail_(contact)) mail.replyTo = contact;
-      MailApp.sendEmail(mail);
+      });
     }
   } catch (err) {
     console.error(err); // the message is saved even if the email quota ran out
@@ -122,12 +119,8 @@ function adminList_(req) {
   if (!checkKey_(req.key)) return { ok: false, error: "unauthorized" };
   const byConv = {};
   for (const r of rows_()) {
-    const c = byConv[r.conv] || (byConv[r.conv] = { conv: r.conv, name: "", contact: "", topic: "", messages: [], last: "" });
-    if (r.from === "visitor") {
-      if (r.name) c.name = r.name;
-      if (r.contact) c.contact = r.contact;
-      if (r.topic && !c.topic) c.topic = r.topic;
-    }
+    const c = byConv[r.conv] || (byConv[r.conv] = { conv: r.conv, topic: "", messages: [], last: "" });
+    if (r.from === "visitor" && r.topic && !c.topic) c.topic = r.topic;
     c.messages.push({ from: r.from, text: r.text, time: r.time });
     if (r.time > c.last) c.last = r.time;
   }
@@ -140,26 +133,9 @@ function adminReply_(req) {
   const conv = str_(req.conv, 40);
   const text = str_(req.text, LIMITS.reply);
   if (!/^[a-z0-9]{16,40}$/.test(conv) || !text) return { ok: false, error: "bad_request" };
-  const rows = rows_().filter((r) => r.conv === conv);
-  if (!rows.length) return { ok: false, error: "not_found" };
-  let contact = "";
-  for (const r of rows) if (r.from === "visitor" && r.contact) contact = r.contact;
-  append_([new Date().toISOString(), conv, "owner", "", "", "", text]);
-  let emailed = false;
-  if (isEmail_(contact)) {
-    try {
-      MailApp.sendEmail({
-        to: contact,
-        subject: "תשובה מ" + SITE_NAME,
-        body: text + "\n\nאפשר לראות את התשובה גם בצ'אט באתר, באותו מכשיר שממנו נשלחה ההודעה." + (SITE_URL ? "\n" + SITE_URL : ""),
-        name: SITE_NAME,
-      });
-      emailed = true;
-    } catch (err) {
-      console.error(err);
-    }
-  }
-  return { ok: true, emailed };
+  if (!rows_().some((r) => r.conv === conv)) return { ok: false, error: "not_found" };
+  append_([new Date().toISOString(), conv, "owner", "", text]);
+  return { ok: true };
 }
 
 // ---------- helpers ----------
@@ -184,7 +160,7 @@ function str_(v, max) {
 }
 
 // A leading apostrophe keeps a cell as plain text: a value that starts with = + - @ would run as a formula,
-// and a phone number like 0501234567 would turn into a number and lose its leading zero.
+// and a message that is only digits, like 0501234567, would turn into a number and lose its leading zero.
 function cell_(v) {
   const s = String(v == null ? "" : v);
   return /^[=+\-@\t\r]/.test(s) || /^[\d\s().\/-]+$/.test(s) ? "'" + s : s;
@@ -206,10 +182,8 @@ function rows_() {
     time: v[0] instanceof Date ? v[0].toISOString() : String(v[0]),
     conv: String(v[1]),
     from: String(v[2]) === "owner" ? "owner" : "visitor",
-    name: String(v[3] || ""),
-    contact: String(v[4] || ""),
-    topic: String(v[5] || ""),
-    text: String(v[6] || ""),
+    topic: String(v[3] || ""),
+    text: String(v[4] || ""),
   }));
 }
 
@@ -225,10 +199,6 @@ function checkKey_(key) {
   // The code is 32 random characters, so guessing it is not practical.
   const real = prop_("ADMIN_KEY");
   return !!real && String(key || "") === real;
-}
-
-function isEmail_(s) {
-  return /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(String(s || "").trim());
 }
 
 function adminLink_() {

@@ -1,9 +1,10 @@
 // chat.js — the chat button: short answers by topic, and at the end a message to the site owner.
-// The owner answers from the inbox page (#admin). The reply shows here on the same device,
-// and is also emailed when the visitor left an email.
+// The owner answers from the inbox page (#admin). The reply shows here, in the chat, on the same device:
+// within seconds while the visitor is still on the site, or with a red dot when they come back.
+// The visitor leaves no name, email or phone.
 
 import { CHAT_TOPICS, faqById } from "./faq.js";
-import { getBackend, store, newConvId, isEmail, phoneDigits, CONV_KEY, SEEN_KEY } from "./backend.js";
+import { getBackend, store, newConvId, CONV_KEY, SEEN_KEY } from "./backend.js";
 
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const paras = (text) => String(text).split(/\n+/).filter(Boolean).map((p) => `<p>${esc(p)}</p>`).join("");
@@ -18,9 +19,13 @@ const S = {
   sending: false,
   error: null,
   lastTopic: "",
-  draft: { msg: "", who: "", contact: "" },
+  draft: { msg: "" },
   thread: null,
+  shown: new Set(), // replies already shown in the log
 };
+
+const POLL_OPEN_MS = 15000; // while the chat is open
+const POLL_CLOSED_MS = 60000; // while the page is open and a reply is awaited
 
 export function mountChat() {
   root = document.createElement("div");
@@ -51,7 +56,8 @@ export function mountChat() {
   root.addEventListener("keydown", (e) => {
     if (e.key === "Escape" && S.open) { e.preventDefault(); closeChat(); }
   });
-  checkUnread();
+  checkUnread().then(schedulePoll);
+  document.addEventListener("visibilitychange", () => { if (!document.hidden) schedulePoll(0); });
 }
 
 export async function openChat(opts = {}) {
@@ -67,11 +73,12 @@ export async function openChat(opts = {}) {
     setView("topics");
   }
   if (opts.form && canMessage() && S.view !== "form") {
-    bot("אפשר לכתוב כאן, ונחזור אליך בהקדם.");
+    bot("אפשר לכתוב כאן, והתשובה תופיע בצ'אט.");
     setView("form");
   }
   markSeen();
   focusInPanel();
+  schedulePoll();
 }
 
 function closeChat() {
@@ -112,15 +119,43 @@ async function showThread() {
   div.className = "chat-divider tiny";
   div.textContent = "השיחה שלך";
   logEl.appendChild(div);
-  for (const m of msgs) (m.from === "owner" ? owner : me)(m.text);
+  for (const m of msgs) {
+    if (m.from === "owner") { owner(m.text); S.shown.add(m.time); } else me(m.text);
+  }
   return true;
 }
+
+// Waiting for a reply = there is a conversation and its last message is the visitor's.
+const awaiting = () => !!(S.thread && S.thread.length && S.thread[S.thread.length - 1].from === "visitor");
+
+let pollTimer = null;
+function schedulePoll(delay) {
+  clearTimeout(pollTimer);
+  if (!canMessage() || !awaiting()) return;
+  pollTimer = setTimeout(poll, delay ?? (S.open ? POLL_OPEN_MS : POLL_CLOSED_MS));
+}
+
+async function poll() {
+  if (document.hidden) return; // checked again when the page is back in view
+  const msgs = await fetchThread();
+  if (msgs.length) {
+    S.thread = msgs;
+    for (const m of msgs) {
+      if (m.from !== "owner" || S.shown.has(m.time)) continue;
+      if (S.started) { owner(m.text); S.shown.add(m.time); }
+    }
+    if (S.open) markSeen();
+    else if (lastOwnerTime() > (store.get(SEEN_KEY) || "")) dot.hidden = false;
+  }
+  schedulePoll();
+}
+
+const lastOwnerTime = () => ((S.thread || []).filter((m) => m.from === "owner").pop() || {}).time || "";
 
 async function checkUnread() {
   const msgs = await fetchThread();
   S.thread = msgs;
-  const last = msgs.filter((m) => m.from === "owner").pop();
-  if (last && last.time > (store.get(SEEN_KEY) || "")) dot.hidden = false;
+  if (lastOwnerTime() && lastOwnerTime() > (store.get(SEEN_KEY) || "")) dot.hidden = false;
 }
 
 function markSeen() {
@@ -159,14 +194,8 @@ function renderFoot() {
     <form class="chat-form" novalidate>
       <label class="field"><span>ההודעה</span>
         <textarea name="msg" rows="3" maxlength="2000" required>${esc(d.msg)}</textarea></label>
-      <div class="grid2">
-        <label class="field"><span>שם <small>(לא חובה)</small></span>
-          <input name="who" maxlength="60" autocomplete="name" value="${esc(d.who)}"></label>
-        <label class="field"><span>מייל או טלפון <small>(לא חובה)</small></span>
-          <input name="contact" maxlength="100" autocomplete="email" value="${esc(d.contact)}"></label>
-      </div>
       <input name="website" class="hp" tabindex="-1" autocomplete="off" aria-hidden="true">
-      <p class="tiny muted">בלי מייל, התשובה תופיע רק כאן בצ'אט, במכשיר הזה. לא לכתוב בהודעה מספר חשבון, תעודת זהות או סיסמה.</p>
+      <p class="tiny muted">התשובה תופיע כאן בצ'אט. כדי לראות אותה, חוזרים לאתר מאותו טלפון או מחשב. לא לכתוב בהודעה שם מלא, מספר חשבון, תעודת זהות או סיסמה.</p>
       ${S.error ? `<p class="chat-error small" role="alert">${esc(S.error)}</p>` : ""}
       <div class="chat-form-row">
         <button type="submit" class="btn primary small" ${S.sending ? "disabled" : ""}>${S.sending ? "שולח..." : "שליחה"}</button>
@@ -202,7 +231,7 @@ function onClick(e) {
   if (a === "faq") { closeChat(); return; } // the link itself opens the page
   if (a === "topics") { setView("topics"); focusInPanel(); return; }
   if (a === "form" && canMessage()) {
-    bot("אפשר לכתוב כאן, ונחזור אליך בהקדם.");
+    bot("אפשר לכתוב כאן, והתשובה תופיע בצ'אט.");
     setView("form");
     focusInPanel();
   }
@@ -218,16 +247,13 @@ async function onSubmit(e) {
   if (!f.matches(".chat-form")) return;
   e.preventDefault();
   const msg = f.elements.msg.value.trim();
-  const who = f.elements.who.value.trim();
-  const contact = f.elements.contact.value.trim();
   const hp = f.elements.website.value;
   if (!msg) { S.error = "צריך לכתוב הודעה."; renderFoot(); footEl.querySelector("textarea").focus(); return; }
-  if (contact && !isEmail(contact) && !phoneDigits(contact)) { S.error = "המייל או הטלפון לא נראים תקינים."; renderFoot(); footEl.querySelector("[name=contact]").focus(); return; }
   S.sending = true;
   S.error = null;
   renderFoot();
   const conv = store.get(CONV_KEY) || newConvId();
-  const res = await getBackend().send({ conv, name: who, contact, topic: S.lastTopic, text: msg, hp });
+  const res = await getBackend().send({ conv, topic: S.lastTopic, text: msg, hp });
   S.sending = false;
   if (!res || !res.ok) {
     S.error = res && res.error === "rate_limited" ? "נשלחו הרבה הודעות ברצף. אפשר לנסות שוב בעוד כמה דקות." : "לא הצלחנו לשלוח. אפשר לנסות שוב.";
@@ -235,14 +261,11 @@ async function onSubmit(e) {
     return;
   }
   store.set(CONV_KEY, conv);
-  S.draft = { msg: "", who, contact };
-  if (S.thread) S.thread.push({ from: "visitor", text: msg, time: new Date().toISOString() });
+  S.draft = { msg: "" };
+  S.thread = [...(S.thread || []), { from: "visitor", text: msg, time: new Date().toISOString() }];
   me(msg);
-  bot(isEmail(contact)
-    ? `ההודעה נשלחה. התשובה תגיע למייל ${contact}, ותופיע גם כאן בצ'אט, במכשיר הזה.`
-    : contact
-      ? "ההודעה נשלחה. נחזור אליך בוואטסאפ או בטלפון שהשארת, והתשובה תופיע גם כאן בצ'אט, במכשיר הזה."
-      : "ההודעה נשלחה. התשובה תופיע כאן בצ'אט, במכשיר הזה.");
+  bot("ההודעה נשלחה. התשובה תופיע כאן בצ'אט. אם סוגרים את האתר, כשחוזרים אליו מאותו טלפון או מחשב, נקודה אדומה על כפתור הצ'אט תסמן שיש תשובה.");
   setView("sent");
   focusInPanel();
+  schedulePoll();
 }
