@@ -23,6 +23,8 @@ test("detailed report: account row, fee table with wrapped names, bank number, c
   const p1 = [
     ...header(1, 3),
     it("דוח מפורט לשנת 2025", 400, 760),
+    it("פרק א' - חשבון עובר ושב", 420, 740),
+    it("פרק ה' - נכסים והתחייבויות אחרים", 380, 730),
     it("פרק א' - חשבון עובר ושב", 420, 700),
     it("מס' חשבון, מס' בנק ומס' סניף 10/123/330/12345", 250, 690),
     it("יתרת עו\"ש ליום הדוח", 460, 680, 70),
@@ -61,6 +63,9 @@ test("detailed report: account row, fee table with wrapped names, bank number, c
   assert.deepEqual(m.fees.map((f) => [f.name, f.annual]), [["דמי ניהול-חשבון", 60], ["עמלת שורה", 5]]);
   assert.equal(m.feeTotal, 65);
   assert.deepEqual(m.cards.companies, ["מקס"]);
+  // chapter E is only in the table of contents: no data in it
+  assert.deepEqual(m.emptySections, ["assets"]);
+  assert.ok(!m.sections.includes("assets"));
   // the repeated page header is not read as data
   assert.ok(!m.fees.some((f) => /ישראלי/.test(f.name)));
 });

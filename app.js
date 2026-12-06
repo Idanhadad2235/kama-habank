@@ -220,75 +220,113 @@ function renderReview() {
         ${numField("שנים שנשארו", `mortgage.${i}.years`)}
       </div>
     </div>`).join("");
+  // section heading with "(לא חובה)" under it
+  const head = (title, extra = "") => `<div class="sec-title"><h2>${title}${extra}</h2><span class="opt">(לא חובה)</span></div>`;
+  // What the report showed, per section: a full line inside the section and a short one next to the
+  // heading (seen even when the section is closed). "לפי הדוח אין" is said only when that part of the report was read.
+  const nb = (t) => esc(t).replace(/ ₪/g, "\u00a0₪"); // keep "₪" on the same line as its number
+  const hint = (text) => (text ? `<span class="sum-hint">${nb(text)}</span>` : "");
+  const status = (text) => (text ? `<p class="status">${nb(text)}</p>` : "");
+  const fromReport = !state.manual;
+  const read = (k) => d.found.has("read." + k);
+  const st = { fees: ["", ""], cards: ["", ""], loans: ["", ""], mortgage: ["", ""] };
+  if (fromReport) {
+    const feeSum = d.feeTotal != null ? d.feeTotal : d.fees.filter((f) => f.fromFile).reduce((x, f) => x + (Number(f.annual) || 0), 0);
+    st.fees = !d.fees.some((f) => f.fromFile) && d.feeTotal == null
+      ? ["לא מצאנו בדוח פירוט עמלות.", ""]
+      : feeSum > 0 ? [`לפי הדוח שילמת לבנק ${ils(feeSum)} עמלות בשנה.`, `לפי הדוח: ${ils(feeSum)}`]
+      : ["לפי הדוח לא שילמת עמלות לבנק.", "לפי הדוח: 0 ₪"];
+    const cos = d.cards.companies;
+    st.cards = cos.length
+      ? [`לפי הדוח יש לך כרטיסים של ${cos.join(", ")}.`, ""]
+      : ["לא מצאנו בדוח כרטיסי אשראי.", ""];
+    const nLoans = d.loans.filter((l) => l.source === "report").length;
+    const butMortgage = d.mortgageBalance ? ", חוץ מהמשכנתא" : "";
+    st.loans = nLoans
+      ? [`לפי הדוח יש לך ${nLoans === 1 ? "הלוואה אחת" : nLoans + " הלוואות"} מהבנק${butMortgage}.`, `לפי הדוח: ${nLoans === 1 ? "הלוואה אחת" : nLoans + " הלוואות"}`]
+      : read("credit") ? [`לפי הדוח אין לך הלוואות מהבנק${butMortgage}.`, "לפי הדוח: אין"]
+      : ["לא מצאנו בדוח נתונים על הלוואות.", ""];
+    st.mortgage = d.mortgageBalance
+      ? [`לפי הדוח יש לך משכנתא, והיתרה שלה ${ils(d.mortgageBalance)}.`, `יתרה ${ils(d.mortgageBalance)}`]
+      : read("credit") ? ["לפי הדוח אין לך משכנתא בבנק הזה.", "לפי הדוח: אין"]
+      : ["", ""];
+  }
   const companyButtons = CARD_COMPANY_NAMES.map((c) => `<button type="button" class="btn small secondary" data-action="add-card" data-company="${esc(c)}">${esc(c)}</button>`).join("");
 
   return `
   <header class="top">
     <h1 tabindex="-1">בודקים את המספרים</h1>
-    <p class="muted">${esc(metaLine)} בדוק שהמספרים נכונים, תקן אם צריך והשלם את מה שחסר. שדה ריק לא נכלל בחישוב.</p>
+    <p class="muted">${esc(metaLine)} שדה ריק לא נכלל בחישוב.</p>
   </header>
   ${state.notice ? `<div class="card note-card" role="status"><p>${esc(state.notice)}</p></div>` : ""}
 
-  <details class="card section" ${state.manual || d.overdraft.interestPaid || d.found.has("overdraft.interestPaid") ? "open" : ""}>
-    <summary><h2>מינוס</h2></summary>
+  ${state.manual ? `<details class="card section" open>
+    <summary>${head("מינוס")}</summary>
+    <p class="muted small">הריבית שהבנק גבה כשהחשבון היה במינוס.</p>
     ${numField("ריבית ששילמת על מינוס בשנה (₪)", "overdraft.interestPaid")}
     <div class="grid2">
       ${numField("ריבית המינוס (%)", "overdraft.rate")}
       ${numField("יתרת חובה ממוצעת (₪)", "overdraft.avgDebit")}
     </div>
-  </details>
+  </details>` : ""}
 
-  <details class="card section" ${state.manual || d.fees.length ? "open" : ""} id="sec-fees">
-    <summary><h2>עמלות</h2></summary>
-    ${d.feeTotal != null ? `<p class="muted small">סה״כ עמלות בדוח: ${ils(d.feeTotal)} ${badge("feeTotal")}</p>` : ""}
+  <details class="card section" ${state.manual || d.fees.some((f) => !isZero(f)) ? "open" : ""} id="sec-fees">
+    <summary>${head("עמלות")}${hint(st.fees[1])}</summary>
+    ${status(st.fees[0])}
+    <p class="muted small">עמלות שהבנק גובה, כמו דמי ניהול חשבון, העברות, משיכות ושיקים.</p>
     ${feeRows}
     ${zeroFees ? `<p class="muted small">בדוח מופיעים עוד ${zeroFees} סוגי פעולות שלא שילמת עליהם עמלה.</p>` : ""}
-    ${!d.fees.length ? `<p class="muted">${state.manual ? "אפשר להוסיף כל עמלה ששילמת." : "לא מצאנו פירוט עמלות בדוח."}</p>` : ""}
+    <p class="muted small">${state.manual ? "אפשר להוסיף כל עמלה ששילמת." : "יש עמלה שלא מופיעה בדוח? אפשר להוסיף אותה."}</p>
     <button type="button" class="btn small secondary" data-action="add-fee">הוספת עמלה</button>
   </details>
 
   <details class="card section" open id="sec-cards">
-    <summary><h2>כרטיסי אשראי</h2></summary>
+    <summary>${head("כרטיסי אשראי")}</summary>
+    ${status(st.cards[0])}
     <p class="muted small">דמי כרטיס, קרדיט ועמלות מט״ח של כרטיסים מחברות אשראי לא מופיעים בדוח של הבנק. אפשר למצוא אותם באפליקציה של חברת האשראי.</p>
     ${cardRows}
-    <div class="chips-row"><span class="muted small">הוספת כרטיס:</span> ${companyButtons}</div>
+    <p class="muted small">${state.manual ? "אפשר להוסיף כל כרטיס שיש לך:" : "יש לך כרטיס שלא מופיע כאן? אפשר להוסיף אותו:"}</p>
+    <div class="chips-row">${companyButtons}</div>
   </details>
 
   <details class="card section" ${state.manual || d.loans.length ? "open" : ""} id="sec-loans">
-    <summary><h2>הלוואות</h2>${state.manual ? "" : `<span class="sum-hint">גם הלוואות שלא בדוח</span>`}</summary>
+    <summary>${head("הלוואות")}${hint(st.loans[1])}</summary>
+    ${status(st.loans[0])}
     ${state.manual
-      ? `<p class="muted small">אפשר להוסיף כל הלוואה: מהבנק, מבנק אחר, מחברת כרטיס אשראי או מגוף חוץ בנקאי. משכנתא מוסיפים בסעיף הבא.</p>`
-      : `${loansFromFile ? "" : `<p class="muted small">לא מצאנו בדוח הלוואות מהבנק${d.mortgageBalance ? ", חוץ מהמשכנתא" : ""}.</p>`}
-    <p class="muted small">הלוואות מבנק אחר, מחברת כרטיס אשראי או מגוף חוץ בנקאי לא מופיעות בדוח של הבנק. יש לך הלוואה כזאת? אפשר להוסיף אותה כאן, ונבדוק אם הריבית שלה מעל הממוצע.</p>`}
+      ? `<p class="muted small">אפשר להוסיף כל הלוואה: מהבנק, מבנק אחר, מחברת כרטיס אשראי או מגוף חוץ בנקאי.</p>`
+      : `<p class="muted small">הלוואות מבנק אחר, מחברת כרטיס אשראי או מגוף חוץ בנקאי לא מופיעות בדוח של הבנק. יש לך הלוואה כזאת? אפשר להוסיף אותה כאן, ונבדוק אם הריבית שלה מעל הממוצע.</p>`}
     ${loanRows}
     <button type="button" class="btn small secondary" data-action="add-loan">${state.manual ? "הוספת הלוואה" : "הוספת הלוואה שלא מופיעה בדוח"}</button>
   </details>
 
   ${CONFIG.mortgageCheck ? `
   <details class="card section" ${state.manual || d.mortgage.length || d.mortgageBalance ? "open" : ""} id="sec-mortgage">
-    <summary><h2>משכנתא</h2></summary>
-    ${d.mortgageBalance ? `<p class="small">יתרת המשכנתא בדוח: <b>${ils(d.mortgageBalance)}</b> ${badge("mortgageBalance")}</p>
-    <p class="muted small">את המסלולים והריביות אפשר למצוא באתר או באפליקציה של הבנק, בחלק של המשכנתא, או בדוח השנתי של המשכנתא.</p>` : ""}
+    <summary>${head("משכנתא")}${hint(st.mortgage[1])}</summary>
+    ${status(st.mortgage[0])}
+    ${d.mortgageBalance ? `<p class="muted small">את המסלולים והריביות אפשר למצוא באתר או באפליקציה של הבנק, בחלק של המשכנתא, או בדוח השנתי של המשכנתא.</p>` : ""}
     ${mortRows}
     <p class="muted small">בפריים כותבים את הריבית שמשלמים היום. ריבית הפריים היום היא ${pct(B.prime.value)}</p>
+    <p class="muted small">${state.manual ? "אפשר להוסיף כל מסלול במשכנתא." : "יש לך משכנתא שלא מופיעה בדוח? אפשר להוסיף את המסלולים שלה."}</p>
     <button type="button" class="btn small secondary" data-action="add-track">הוספת מסלול</button>
   </details>` : `<section class="card section" id="sec-mortgage">
     <h2>משכנתא <span class="soon">בקרוב</span></h2>
-    ${d.mortgageBalance ? `<p class="small">יתרת המשכנתא בדוח: <b>${ils(d.mortgageBalance)}</b> ${badge("mortgageBalance")}</p>` : ""}
+    ${status(st.mortgage[0])}
     <p class="muted small">בדיקת הריבית במשכנתא תגיע בקרוב.</p>
   </section>`}
 
-  <details class="card section" ${state.manual || d.securities.custodyRate || d.securities.value ? "open" : ""}>
-    <summary><h2>ניירות ערך</h2></summary>
+  ${state.manual ? `<details class="card section" open>
+    <summary>${head("ניירות ערך")}</summary>
+    <p class="muted small">על תיק השקעות בבנק, הבנק גובה דמי משמרת (דמי ניהול על התיק). נבדוק אם הם גבוהים מהממוצע.</p>
     <div class="grid2">
       ${numField("דמי משמרת בשנה (%)", "securities.custodyRate")}
       ${numField("שווי התיק (₪)", "securities.value")}
     </div>
-  </details>
+    <p class="muted small">אין לך תיק? אפשר לדלג.</p>
+  </details>` : ""}
 
   <section class="card">
-    <h2>קצת עליך</h2>
-    <p class="muted small">לא חובה. זה עוזר להציע הטבות שמגיעות לך.</p>
+    ${head("קצת עליך")}
+    <p class="muted small">עוזר לנו להציע הטבות שמגיעות לך: מסלול מוזל לסטודנטים, הטבה לחיילים, והנחה בעמלות לאזרחים ותיקים ולאנשים עם מוגבלות.</p>
     <label class="check"><input type="checkbox" data-path="profile.student" ${d.profile.student ? "checked" : ""}> סטודנט או סטודנטית</label>
     <label class="check"><input type="checkbox" data-path="profile.soldier" ${d.profile.soldier ? "checked" : ""}> בשירות צבאי סדיר</label>
     <label class="check"><input type="checkbox" data-path="profile.senior" ${d.profile.senior ? "checked" : ""}> אזרח ותיק או אזרחית ותיקה</label>

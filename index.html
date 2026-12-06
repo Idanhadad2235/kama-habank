@@ -55,6 +55,10 @@ details.how ul, details.how ol { margin: 8px 0 0; padding-inline-start: 20px; di
 details.section > summary { list-style: none; cursor: pointer; display: flex; align-items: center; justify-content: space-between; min-height: 32px; }
 details.section > summary::-webkit-details-marker { display: none; }
 details.section > summary::after { content: "+"; font-size: 22px; color: var(--muted); }
+.status { font-size: 15px; font-weight: 700; margin: 4px 0 6px; }
+.sec-title { display: flex; flex-direction: column; gap: 2px; }
+.sec-title h2 { margin: 0; }
+.sec-title .opt { font-size: 13px; font-weight: 400; color: var(--muted); }
 details.section > summary .sum-hint { margin-inline-start: auto; margin-inline-end: 12px; font-size: 13px; color: var(--muted); }
 details.section[open] > summary::after { content: "−"; }
 .field { display: flex; flex-direction: column; gap: 4px; font-size: 14px; color: var(--muted); }

@@ -234,16 +234,21 @@ function findSections(lines, short) {
   // A chapter with no content of its own is listed only in the table of contents. Its last heading
   // then comes before a heading of an earlier chapter, so it is dropped.
   const order = Object.values(CHAPTERS);
+  const tocOnly = [];
   starts = starts.filter((m, i) => {
     const k = order.indexOf(m.key);
-    return k < 0 || !starts.slice(i + 1).some((n) => order.indexOf(n.key) >= 0 && order.indexOf(n.key) < k);
+    const keep = k < 0 || !starts.slice(i + 1).some((n) => order.indexOf(n.key) >= 0 && order.indexOf(n.key) < k);
+    if (!keep) tocOnly.push(m.key);
+    return keep;
   });
   const sections = {};
   starts.forEach((m, i) => {
     const end = i + 1 < starts.length ? starts[i + 1].idx : lines.length;
     sections[m.key] = lines.slice(m.idx + 1, end);
   });
-  return sections;
+  // Some banks (Leumi) list every chapter in the table of contents but leave out the chapters that
+  // have no data. Those are returned too, so the site can say "according to the report there is none".
+  return { sections, tocOnly };
 }
 
 // ---------- helpers on lines ----------
@@ -461,6 +466,7 @@ export function parseBankReport(pages) {
     cards: { bankCardFees: null, companies: [] },
     fx: { bankFees: null },
     sections: [],
+    emptySections: [],
     found,
   };
 
@@ -485,8 +491,10 @@ export function parseBankReport(pages) {
     }
   }
 
-  const sec = findSections(lines, short);
+  const { sections: sec, tocOnly } = findSections(lines, short);
   model.sections = Object.keys(sec);
+  // chapters with no data, only when no page is missing from the file
+  model.emptySections = model.meta.totalPages ? [] : tocOnly;
   if (!model.meta.type && Object.keys(sec).some((k) => CHAPTER_TITLE[k])) model.meta.type = "detailed";
 
   const setAccount = (vals) => {

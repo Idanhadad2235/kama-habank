@@ -50,6 +50,11 @@ export function fromParsed(m) {
   const s = m.securities;
   d.securities = { custodyRate: s.custodyRate ?? "", value: s.value ?? s.avgValue ?? "", avgValue: s.avgValue ?? "", custodyFee: s.custodyFee ?? "" };
   if (s.value != null) d.found.add("securities.value");
+  // which parts of the report were read, so the review screen may say "according to the report there is none"
+  const secs = [...(m.sections || []), ...(m.emptySections || [])];
+  if ([...d.found].some((k) => k.startsWith("account.") || k.startsWith("overdraft."))) d.found.add("read.account");
+  if (secs.includes("credit")) d.found.add("read.credit");
+  if (secs.includes("assets") || secs.includes("part_ב")) d.found.add("read.assets");
   d.meta.prints = [fingerprint(d)];
   return d;
 }
@@ -96,7 +101,10 @@ export function mergeData(a, b) {
     year: years.length ? years.join(", ") : null,
     prints: [...(a.meta.prints || []), ...(b.meta.prints || [])],
   };
-  out.found = new Set([...(a.found || []), ...(b.found || [])]);
+  // a "read.*" mark stays only if both reports had that part (otherwise "none" would not be true for both)
+  const fa = new Set(a.found || []);
+  const fb = new Set(b.found || []);
+  out.found = new Set([...fa, ...fb].filter((k) => !k.startsWith("read.") || (fa.has(k) && fb.has(k))));
   out.account = {
     balance: sumOrNull(a.account && a.account.balance, b.account && b.account.balance),
     avgBalance: sumOrNull(a.account && a.account.avgBalance, b.account && b.account.avgBalance),
