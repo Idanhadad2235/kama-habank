@@ -324,15 +324,6 @@ function renderReview() {
     <p class="muted small">אין לך תיק? אפשר לדלג.</p>
   </details>` : ""}
 
-  <section class="card">
-    ${head("קצת עליך")}
-    <p class="muted small">עוזר לנו להציע הטבות שמגיעות לך: מסלול מוזל לסטודנטים, הטבה לחיילים, והנחה בעמלות לאזרחים ותיקים ולאנשים עם מוגבלות.</p>
-    <label class="check"><input type="checkbox" data-path="profile.student" ${d.profile.student ? "checked" : ""}> סטודנט או סטודנטית</label>
-    <label class="check"><input type="checkbox" data-path="profile.soldier" ${d.profile.soldier ? "checked" : ""}> בשירות צבאי סדיר</label>
-    <label class="check"><input type="checkbox" data-path="profile.senior" ${d.profile.senior ? "checked" : ""}> אזרח ותיק או אזרחית ותיקה</label>
-    <label class="check"><input type="checkbox" data-path="profile.disabled" ${d.profile.disabled ? "checked" : ""}> אדם עם מוגבלות (נכות 40% ומעלה)</label>
-  </section>
-
   <button type="button" class="btn primary big" data-action="results">לתוצאות</button>
   <button type="button" class="btn link" data-action="restart">להתחיל מחדש</button>
   ${footer()}`;

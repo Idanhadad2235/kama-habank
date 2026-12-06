@@ -37,13 +37,14 @@ t("no overdraft -> ok note", () => {
   assert.ok(r.okNotes.includes("לא שילמת ריבית על מינוס"));
 });
 
-t("account fees: cancel, with student tip first", () => {
-  const r = analyze({ fees: [{ name: "פעולה ע\"י פקיד", annual: 60, category: "account" }, { name: "דמי ניהול", annual: 120, category: "account" }], profile: { student: true } }, B);
+t("account fees: cancel, exemption tip first for everyone", () => {
+  const r = analyze({ fees: [{ name: "פעולה ע\"י פקיד", annual: 60, category: "account" }, { name: "דמי ניהול", annual: 120, category: "account" }] }, B);
   const f = r.findings.find((x) => x.id === "accountFees");
   assert.equal(f.status, "cancel");
   assert.equal(f.yearly, 180);
   assert.match(f.lead, /אפשר לבטל/);
-  assert.match(f.tips[0], /סטודנטים/);
+  assert.match(f.tips[0], /פטור/);
+  assert.ok(f.tips.some((x) => /סטודנטים/.test(x)), "the groups with benefits are named");
 });
 
 t("zero account fees -> ok note", () => {
@@ -163,7 +164,6 @@ t("every finding with a saving has a ready message, with the numbers in it", () 
     loans: [{ balance: 30000, rate: 12, source: "card" }],
     mortgage: [{ track: "fixedUnlinked", balance: 200000, rate: 5.5 }],
     securities: { custodyRate: 0.6, value: 50000 },
-    profile: { student: true },
   }, B);
   for (const f of r.findings) {
     assert.ok(f.message && f.message.text.length > 30, f.id + " has a message");
@@ -172,7 +172,7 @@ t("every finding with a saving has a ready message, with the numbers in it", () 
   const by = Object.fromEntries(r.findings.map((f) => [f.id, f]));
   assert.match(by.overdraft.message.text, /לשנת 2025/);
   assert.match(by.overdraft.message.text, /900 ₪/);
-  assert.match(by.accountFees.message.text, /אני בלימודים/);
+  assert.match(by.accountFees.message.text, /אבקש פטור/);
   assert.equal(by.cardFees.message.to, "לחברת האשראי");
   assert.match(by.cardFees.message.text, /14\.90 ₪ בחודש/);
   assert.equal(by.fx.message.to, "לחברת האשראי");

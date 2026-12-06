@@ -80,7 +80,6 @@ export function analyze(data, B, partners = { cards: [], fxCards: [], brokers: [
   const findings = [];
   const okNotes = [];
   const missing = [];
-  const profile = data.profile || {};
   const meta = data.meta || {};
   const yr = yearText(meta.year);
   const fromReport = `שלום, עברתי על תעודת הזהות הבנקאית${yr} וראיתי ש`;
@@ -125,18 +124,13 @@ export function analyze(data, B, partners = { cards: [], fxCards: [], brokers: [
   const accFees = fees.filter((f) => f.category === "account");
   const accSum = sum(accFees.map((f) => f.annual));
   if (accSum > 0) {
-    const tips = ["לבקש מהבנק פטור מעמלות עו״ש", "להצטרף למסלול עמלות שמתאים לך", "לעבור לבנק בלי עמלות עו״ש"];
-    if (accFees.some((f) => /פקיד/.test(f.name))) tips.unshift("לעשות את הפעולות באפליקציה או באתר במקום אצל פקיד");
-    if (profile.student) tips.unshift("לבקש מסלול סטודנטים. ברוב הבנקים יש מסלול מוזל או פטור");
-    if (profile.soldier) tips.unshift("לבקש את ההטבה לחיילים בשירות סדיר");
-    if (profile.senior || profile.disabled) {
-      tips.unshift("מגיעות לך 4 פעולות פקיד בחודש במחיר של פעולה בדיגיטל, וצירוף למסלול הבסיסי כשהוא משתלם לך");
-    }
+    // Everyone can ask for an exemption; the groups with extra benefits are named for whoever belongs to them.
+    const tips = ["לבקש מהבנק פטור מעמלות עו״ש"];
+    if (accFees.some((f) => /פקיד/.test(f.name))) tips.push("לעשות את הפעולות באפליקציה או באתר במקום אצל פקיד");
+    tips.push("להצטרף למסלול עמלות שמתאים לך, כמו המסלול הבסיסי");
+    tips.push("לסטודנטים, לחיילים, לאזרחים ותיקים ולאנשים עם מוגבלות יש הטבות בעמלות. אם זה אתה, כדאי לציין את זה לבנק");
+    tips.push("לעבור לבנק בלי עמלות עו״ש");
     const top = accFees.filter((f) => f.annual > 0).sort((a, b) => b.annual - a.annual);
-    let who = "";
-    if (profile.student) who += "אני בלימודים, ואשמח לשמוע על מסלול לסטודנטים. ";
-    if (profile.soldier) who += "אני בשירות צבאי סדיר, ואשמח לקבל את ההטבה לחיילים. ";
-    if (profile.senior || profile.disabled) who += "לפי הכללים לאזרחים ותיקים ולאנשים עם מוגבלות, מגיעות לי 4 פעולות פקיד בחודש במחיר של פעולה בערוץ ישיר. ";
     findings.push({
       id: "accountFees",
       icon: "bank",
@@ -145,10 +139,10 @@ export function analyze(data, B, partners = { cards: [], fxCards: [], brokers: [
       yearly: accSum,
       lead: `שילמת ${ils(accSum)} בשנה על עמלות עו״ש. אפשר לבטל אותן.`,
       items: top.slice(0, 5).map((f) => [f.name, ils(f.annual)]),
-      tips: tips.slice(0, 4),
+      tips,
       message: {
         to: "לבנק",
-        text: `${fromReport}שילמתי ${ils(accSum)} על עמלות בחשבון העו״ש (${top.slice(0, 3).map((f) => `${f.name}: ${ils(f.annual)}`).join(", ")}). ${who}אבקש לבטל את העמלות, או להעביר את החשבון למסלול עמלות שמשתלם לי, כמו המסלול הבסיסי. תודה.`,
+        text: `${fromReport}שילמתי ${ils(accSum)} על עמלות בחשבון העו״ש (${top.slice(0, 3).map((f) => `${f.name}: ${ils(f.annual)}`).join(", ")}). אבקש פטור מהעמלות האלה, או להעביר את החשבון למסלול עמלות שמשתלם לי, כמו המסלול הבסיסי. תודה.`,
       },
     });
   } else if (fees.length) {
