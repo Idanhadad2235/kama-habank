@@ -75,6 +75,9 @@ const ICONS = {
   lock: '<rect x="5" y="11" width="14" height="9" rx="2"></rect><path d="M8 11V8a4 4 0 0 1 8 0v3"></path>',
   share: '<path d="M4 12v7a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-7"></path><path d="M12 3v12"></path><path d="M7 8l5-5 5 5"></path>',
 };
+// The logo: a coin with a slice taken out ("how much the bank takes").
+const LOGO = `<svg class="logo" viewBox="0 0 32 32" aria-hidden="true"><path class="logo-coin" d="M16 17 L26.39 11 A12 12 0 1 1 16 5 Z"/><path class="logo-slice" d="M17.5 14.4 L27.89 8.4 A12 12 0 0 0 17.5 2.4 Z"/></svg>`;
+
 const icon = (name, size = 22) =>
   `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[name] || ""}</svg>`;
 
@@ -150,7 +153,7 @@ function renderStart() {
   const banks = banksOf(state.data.meta);
   return `
   <header class="top">
-    <h1 tabindex="-1">${adding ? "מוסיפים חשבון נוסף" : "כמה הבנק לוקח לי?"}</h1>
+    ${adding ? `<h1 tabindex="-1">מוסיפים חשבון נוסף</h1>` : `<div class="brand">${LOGO}<h1 tabindex="-1">כמה הבנק לוקח לי?</h1></div>`}
     <p class="muted">${adding
       ? `הדוח של החשבון הנוסף יתווסף לסיכום${banks.length ? " של " + esc(banks.join(" + ")) : ""}. אחר כך בודקים את המספרים, ורואים סיכום אחד לכל החשבונות.`
       : "מעלים את תעודת הזהות הבנקאית המורחבת ורואים מה אתם משלמים לבנק, איפה זה מעל הממוצע וכמה אפשר לחסוך."}</p>
@@ -447,7 +450,7 @@ function renderResults() {
   return `
   <header class="top row">
     <div>
-      <h1 tabindex="-1">כמה הבנק לוקח לי?</h1>
+      <div class="brand">${LOGO}<h1 tabindex="-1">כמה הבנק לוקח לי?</h1></div>
       <p class="muted small">${banks.length ? esc(banks.join(" + ")) + " · " : ""}${d.meta.year ? "דוח " + esc(d.meta.year) + " · " : ""}נתוני השוואה מעודכנים ל-${fmtDate(B.updated)}</p>
     </div>
     <button type="button" class="icon-btn big" data-action="restart" aria-label="לבדוק דוח חדש מההתחלה">${icon("upload", 20)}</button>

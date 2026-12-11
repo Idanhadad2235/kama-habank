@@ -6,8 +6,9 @@ import { CONFIG } from "./config.js";
 
 const W = 1080;
 const M = 72;
-const FONT = "Heebo, 'Segoe UI', Arial, sans-serif";
-const C = { ink: "#111827", muted: "#4B5563", accent: "#1D4ED8", line: "#E3E7EE", bg: "#FFFFFF", soft: "#F3F5F8" };
+const FONT = "Assistant, 'Segoe UI', Arial, sans-serif";
+const FONT_HEAD = "'Frank Ruhl Libre', 'Times New Roman', serif"; // title and big numbers, like on the site
+const C = { ink: "#0E1A2B", muted: "#4A5566", accent: "#1C3D6B", line: "#DEE3EA", bg: "#FFFFFF", soft: "#F6F7F9" };
 
 function wrap(ctx, text, maxW) {
   const words = String(text).split(/\s+/);
@@ -26,8 +27,8 @@ function layout(ctx, res, meta, B, draw) {
   let y = M;
   const right = W - M;
   const maxW = W - 2 * M;
-  const text = (s, size, weight, color, lh = 1.45) => {
-    ctx.font = `${weight} ${size}px ${FONT}`;
+  const text = (s, size, weight, color, lh = 1.45, font = FONT) => {
+    ctx.font = `${weight} ${size}px ${font}`;
     const lines = wrap(ctx, s, maxW);
     for (const l of lines) {
       y += size;
@@ -42,7 +43,7 @@ function layout(ctx, res, meta, B, draw) {
     gap(26);
   };
 
-  text("כמה הבנק לוקח לי?", 52, 800, C.ink);
+  text("כמה הבנק לוקח לי?", 54, 800, C.ink, 1.45, FONT_HEAD);
   const years = String(meta.year || "");
   text(`סיכום תעודת הזהות הבנקאית${meta.type === "short" ? "" : " המורחבת"}${years ? (years.includes(",") ? " לשנים " : " לשנת ") + years : ""}${meta.bank ? " · " + meta.bank : ""}`, 26, 400, C.muted);
   gap(24);
@@ -57,7 +58,7 @@ function layout(ctx, res, meta, B, draw) {
     gap(20);
   }
   text("חיסכון אפשרי בשנה", 28, 500, C.muted);
-  text(ils(res.yearly), 76, 800, C.accent, 1.2);
+  text(ils(res.yearly), 80, 800, C.accent, 1.2, FONT_HEAD);
   if (res.total > 0) text(`ועוד ${ils(res.total)} עד סוף ${CONFIG.mortgageCheck ? "ההלוואות והמשכנתא" : "ההלוואות"} (הערכה)`, 28, 500, C.ink);
   rule();
 
@@ -87,7 +88,7 @@ function layout(ctx, res, meta, B, draw) {
 }
 
 export async function drawSummary(res, meta, B) {
-  try { await document.fonts.load(`700 40px Heebo`); } catch (e) { /* fallback fonts */ }
+  try { await Promise.all([document.fonts.load(`700 40px Assistant`), document.fonts.load(`800 40px 'Frank Ruhl Libre'`)]); } catch (e) { /* fallback fonts */ }
   const probe = document.createElement("canvas").getContext("2d");
   probe.direction = "rtl";
   probe.textAlign = "right";

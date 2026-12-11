@@ -5,19 +5,115 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>כמה הבנק לוקח לי?</title>
 <meta name="description" content="מעלים את תעודת הזהות הבנקאית המורחבת ורואים מה אתם משלמים לבנק, איפה זה מעל הממוצע וכמה אפשר לחסוך. הקובץ נקרא בדפדפן ולא נשלח לשום מקום.">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Heebo:wght@400;500;700;800&display=swap" rel="stylesheet">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<meta name="theme-color" content="#1C3D6B">
 <style>
+/* Fonts are kept on the site itself (vendor/fonts): no request to another server, and they work offline. */
+/* frank-ruhl-libre-hebrew-700-normal */
+@font-face {
+  font-family: 'Frank Ruhl Libre';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 700;
+  src: url(./vendor/fonts/frank-ruhl-libre-hebrew-700-normal.woff2) format('woff2');
+  unicode-range: U+0307-0308,U+0590-05FF,U+200C-2010,U+20AA,U+25CC,U+FB1D-FB4F;
+}
+/* frank-ruhl-libre-latin-700-normal */
+@font-face {
+  font-family: 'Frank Ruhl Libre';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 700;
+  src: url(./vendor/fonts/frank-ruhl-libre-latin-700-normal.woff2) format('woff2');
+  unicode-range: U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD;
+}
+/* frank-ruhl-libre-hebrew-800-normal */
+@font-face {
+  font-family: 'Frank Ruhl Libre';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 800;
+  src: url(./vendor/fonts/frank-ruhl-libre-hebrew-800-normal.woff2) format('woff2');
+  unicode-range: U+0307-0308,U+0590-05FF,U+200C-2010,U+20AA,U+25CC,U+FB1D-FB4F;
+}
+/* frank-ruhl-libre-latin-800-normal */
+@font-face {
+  font-family: 'Frank Ruhl Libre';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 800;
+  src: url(./vendor/fonts/frank-ruhl-libre-latin-800-normal.woff2) format('woff2');
+  unicode-range: U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD;
+}
+/* assistant-hebrew-400-normal */
+@font-face {
+  font-family: 'Assistant';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 400;
+  src: url(./vendor/fonts/assistant-hebrew-400-normal.woff2) format('woff2');
+  unicode-range: U+0307-0308,U+0590-05FF,U+200C-2010,U+20AA,U+25CC,U+FB1D-FB4F;
+}
+/* assistant-latin-400-normal */
+@font-face {
+  font-family: 'Assistant';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 400;
+  src: url(./vendor/fonts/assistant-latin-400-normal.woff2) format('woff2');
+  unicode-range: U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD;
+}
+/* assistant-hebrew-600-normal */
+@font-face {
+  font-family: 'Assistant';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 600;
+  src: url(./vendor/fonts/assistant-hebrew-600-normal.woff2) format('woff2');
+  unicode-range: U+0307-0308,U+0590-05FF,U+200C-2010,U+20AA,U+25CC,U+FB1D-FB4F;
+}
+/* assistant-latin-600-normal */
+@font-face {
+  font-family: 'Assistant';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 600;
+  src: url(./vendor/fonts/assistant-latin-600-normal.woff2) format('woff2');
+  unicode-range: U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD;
+}
+/* assistant-hebrew-700-normal */
+@font-face {
+  font-family: 'Assistant';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 700;
+  src: url(./vendor/fonts/assistant-hebrew-700-normal.woff2) format('woff2');
+  unicode-range: U+0307-0308,U+0590-05FF,U+200C-2010,U+20AA,U+25CC,U+FB1D-FB4F;
+}
+/* assistant-latin-700-normal */
+@font-face {
+  font-family: 'Assistant';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 700;
+  src: url(./vendor/fonts/assistant-latin-700-normal.woff2) format('woff2');
+  unicode-range: U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD;
+}
+
 :root {
   --bg: #F3F5F8; --card: #FFFFFF; --line: #E3E7EE; --ink: #111827; --muted: #4B5563;
   --accent: #1D4ED8; --accent-dark: #1E3A8A; --accent-weak: #EEF2FF; --accent-ink: #3730A3;
   --amber-bg: #FEF3C7; --amber: #92400E; --green-bg: #DCFCE7; --green: #166534; --gray-bg: #F3F4F6;
   --border: #868E9C; --focus: #1D4ED8; --danger: #B91C1C;
+  --font-body: 'Assistant', system-ui, -apple-system, 'Segoe UI', Arial, sans-serif; --font-head: var(--font-body);
+  --r-card: 16px; --r-btn: 12px; --r-tile: 12px;
+  --logo-coin: var(--accent); --logo-slice: #F59E0B;
 }
 * { box-sizing: border-box; }
 html, body { margin: 0; background: var(--bg); color: var(--ink); }
-body { font-family: 'Heebo', system-ui, -apple-system, 'Segoe UI', Arial, sans-serif; font-size: 16px; line-height: 1.5; }
+body { font-family: var(--font-body); font-size: 16px; line-height: 1.5; }
+h1, h2, .big-num { font-family: var(--font-head); }
+.big-num, .tile-v, .items li, .trust-status { font-variant-numeric: tabular-nums; }
 #app { max-width: 560px; margin: 0 auto; padding: 20px 16px 104px; display: flex; flex-direction: column; gap: 14px; }
 h1 { margin: 0; font-size: 24px; font-weight: 800; line-height: 1.25; }
 h2 { margin: 0; font-size: 18px; font-weight: 700; }
@@ -31,11 +127,11 @@ a:hover { color: var(--accent-dark); }
 .top { display: flex; flex-direction: column; gap: 6px; padding: 4px 4px 2px; }
 .top.row { flex-direction: row; justify-content: space-between; align-items: center; gap: 12px; }
 .top.row > div { display: flex; flex-direction: column; gap: 2px; }
-.card { background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 18px 20px; display: flex; flex-direction: column; gap: 12px; }
+.card { background: var(--card); border: 1px solid var(--line); border-radius: var(--r-card); padding: 18px 20px; display: flex; flex-direction: column; gap: 12px; }
 .card.dashed { background: transparent; border: 1px dashed var(--border); }
 .card.alert { border-color: #F59E0B; background: #FFFBEB; }
 .note-card { background: var(--accent-weak); border-color: #C7D2FE; }
-.btn { font-family: inherit; font-size: 15px; font-weight: 700; border-radius: 12px; min-height: 48px; padding: 0 18px; cursor: pointer; border: 1px solid transparent; display: inline-flex; align-items: center; justify-content: center; text-decoration: none; }
+.btn { font-family: inherit; font-size: 15px; font-weight: 700; border-radius: var(--r-btn); min-height: 48px; padding: 0 18px; cursor: pointer; border: 1px solid transparent; display: inline-flex; align-items: center; justify-content: center; text-decoration: none; }
 .btn.primary { background: var(--accent); color: #FFFFFF; }
 .btn.primary:hover { background: var(--accent-dark); color: #FFFFFF; }
 .btn.secondary { background: #FFFFFF; color: var(--ink); border-color: var(--border); }
@@ -72,6 +168,10 @@ details.how > p { margin-top: 8px; }
 @media (prefers-reduced-motion: reduce) { .progress span, .steps li.now::before { animation: none; } }
 .card.demo { border-color: var(--accent); background: var(--accent-weak); }
 .btn.fit { align-self: flex-start; display: inline-flex; align-items: center; gap: 6px; }
+.brand { display: flex; align-items: center; gap: 10px; }
+.logo { width: 34px; height: 34px; flex: none; }
+.logo-coin { fill: var(--logo-coin); }
+.logo-slice { fill: var(--logo-slice); }
 .privacy { display: flex; gap: 8px; align-items: center; font-size: 14px; color: var(--muted); padding: 0 4px; }
 details.how summary { cursor: pointer; font-weight: 700; color: var(--accent); min-height: 32px; }
 details.how ul, details.how ol { margin: 8px 0 0; padding-inline-start: 20px; display: flex; flex-direction: column; gap: 6px; }
@@ -106,7 +206,7 @@ input, select { min-width: 0; }
 .check input { width: 22px; height: 22px; accent-color: var(--accent); }
 .chips-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 .summary .tile.accent { background: var(--accent-weak); }
-.tile { background: var(--bg); border-radius: 12px; padding: 12px 14px; display: flex; flex-direction: column; gap: 2px; }
+.tile { background: var(--bg); border-radius: var(--r-tile); padding: 12px 14px; display: flex; flex-direction: column; gap: 2px; }
 .tile-v { font-size: 18px; font-weight: 700; }
 .big-num { font-size: clamp(21px, 6.4vw, 28px); font-weight: 800; color: var(--accent); line-height: 1.2; overflow-wrap: anywhere; }
 .big-num.ink { color: var(--ink); }
@@ -183,6 +283,26 @@ body.no-chat .chat { display: none; }
   .chat-panel { inset-inline-start: 8px; inset-inline-end: 8px; bottom: 8px; width: auto; max-height: calc(100vh - 16px); max-height: calc(100dvh - 16px); }
 }
 
+
+/* The look: "רציני" - a serious, editorial look with a classic Hebrew serif for headings and numbers */
+:root {
+  --bg: #F6F7F9; --card: #FFFFFF; --line: #DEE3EA; --ink: #0E1A2B; --muted: #4A5566;
+  --accent: #1C3D6B; --accent-dark: #122A4C; --accent-weak: #EDF1F7; --accent-ink: #1C3D6B;
+  --amber-bg: #F7E6E6; --amber: #8E2326; --green-bg: #E5F1EA; --green: #1F6140;
+  --border: #8892A0; --focus: #1C3D6B;
+  --font-body: 'Assistant', system-ui, sans-serif; --font-head: 'Frank Ruhl Libre', 'Times New Roman', serif;
+  --r-card: 4px; --r-btn: 4px; --r-tile: 2px;
+  --logo-coin: #1C3D6B; --logo-slice: #B8862B;
+}
+body { font-size: 17px; }
+h1 { font-size: 32px; font-weight: 800; line-height: 1.15; }
+h2 { font-size: 21px; }
+.big-num { font-size: clamp(26px, 8vw, 36px); font-weight: 800; }
+.card { border-top: 3px solid var(--accent); }
+.card.trust { background: #FFFFFF; border-color: var(--line); border-top-color: var(--green); }
+.tile, .summary .tile.accent { background: transparent; border-inline-start: 2px solid var(--line); border-radius: 0; padding: 4px 12px; }
+.summary .tile.accent { border-inline-start-color: var(--accent); }
+.btn { font-weight: 600; }
 </style>
 </head>
 <body>
