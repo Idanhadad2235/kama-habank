@@ -57,6 +57,19 @@ ul.checks li::before { content: "✓"; color: var(--green); font-weight: 800; }
 details.how > p { margin-top: 8px; }
 .trust-status { font-size: 14px; font-weight: 700; color: var(--muted); margin-top: 8px; }
 .trust-status.ok { color: var(--green); }
+.card.loading { gap: 16px; padding: 22px 20px; }
+.progress { height: 8px; border-radius: 999px; background: var(--line); overflow: hidden; }
+.progress span { display: block; height: 100%; width: 100%; background: var(--accent); border-radius: 999px; transform-origin: right; animation: fill linear forwards; }
+@keyframes fill { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+.steps { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 12px; }
+.steps li { display: flex; align-items: center; gap: 10px; color: var(--muted); font-size: 16px; }
+.steps li::before { content: ""; width: 20px; height: 20px; flex: none; border-radius: 50%; border: 2px solid var(--line); box-sizing: border-box; }
+.steps li.now { color: var(--ink); font-weight: 700; }
+.steps li.now::before { border-color: var(--accent); border-top-color: transparent; animation: spin .8s linear infinite; }
+.steps li.done { color: var(--ink); }
+.steps li.done::before { content: "✓"; border: none; background: var(--green-bg); color: var(--green); font-size: 13px; font-weight: 800; display: flex; align-items: center; justify-content: center; }
+@keyframes spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .progress span, .steps li.now::before { animation: none; } }
 .card.demo { border-color: var(--accent); background: var(--accent-weak); }
 .btn.fit { align-self: flex-start; display: inline-flex; align-items: center; gap: 6px; }
 .privacy { display: flex; gap: 8px; align-items: center; font-size: 14px; color: var(--muted); padding: 0 4px; }

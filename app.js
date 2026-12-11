@@ -517,6 +517,48 @@ function footer(partners = false) {
   </footer>`;
 }
 
+// ---------- loading (a short pause with steps, before the results) ----------
+
+const LOADING_STEPS = ["קוראים את הנתונים", "משווים את העמלות לממוצע", "בודקים את הריביות מול בנק ישראל", "מחשבים כמה אפשר לחסוך"];
+const STEP_MS = 800;
+let loadingTimer = null;
+
+function renderLoading() {
+  const i = state.loadingStep || 0;
+  return `
+  <header class="top"><h1 tabindex="-1">מנתחים את הנתונים</h1></header>
+  <section class="card loading">
+    <div class="progress" aria-hidden="true"><span style="animation-duration:${STEP_MS * LOADING_STEPS.length}ms"></span></div>
+    <ul class="steps">${LOADING_STEPS.map((s, k) => `<li class="${k < i ? "done" : k === i ? "now" : ""}">${esc(s)}</li>`).join("")}</ul>
+    <p class="muted small">${icon("lock", 16)} הכול קורה אצלך במכשיר.</p>
+  </section>`;
+}
+
+function updateLoading() {
+  app.querySelectorAll(".steps li").forEach((li, k) => {
+    li.className = k < state.loadingStep ? "done" : k === state.loadingStep ? "now" : "";
+  });
+  announce(LOADING_STEPS[state.loadingStep] || "");
+}
+
+// The results are ready at once; the steps are shown for a few seconds first.
+function showResults() {
+  clearTimeout(loadingTimer);
+  state.loadingStep = 0;
+  go("loading");
+  announce(LOADING_STEPS[0]);
+  const tick = () => {
+    state.loadingStep++;
+    if (state.loadingStep >= LOADING_STEPS.length) {
+      loadingTimer = null;
+      return go("results");
+    }
+    updateLoading();
+    loadingTimer = setTimeout(tick, STEP_MS);
+  };
+  loadingTimer = setTimeout(tick, STEP_MS);
+}
+
 // ---------- flow ----------
 
 const PAGE_IDS = ["faq", "terms", "privacy", "accessibility", "admin"];
@@ -537,7 +579,7 @@ function render() {
     app.innerHTML = PAGES[page]() + footer();
     return;
   }
-  app.innerHTML = state.stage === "start" ? renderStart() : state.stage === "review" ? renderReview() : renderResults();
+  app.innerHTML = state.stage === "start" ? renderStart() : state.stage === "review" ? renderReview() : state.stage === "loading" ? renderLoading() : renderResults();
 }
 
 function focusHeading() {
@@ -690,6 +732,7 @@ function resetAll() {
   state.manual = false;
   state.adding = false;
   state.demo = false;
+  clearTimeout(loadingTimer);
   state.msgEdits = {};
 }
 
@@ -734,7 +777,7 @@ app.addEventListener("click", async (e) => {
     state.demo = true;
     state.result = analyze(analysisInput(), B, PARTNERS);
     if (!CONFIG.mortgageCheck) state.result.missing = state.result.missing.filter((m) => m.id !== "mortgageTracks");
-    return go("results");
+    return showResults();
   }
   if (a === "manual") { state.data = emptyData(); state.manual = true; state.error = null; state.notice = null; return go("review"); }
   if (a === "restart") { resetAll(); return go("start"); }
@@ -756,7 +799,7 @@ app.addEventListener("click", async (e) => {
     }
     state.notice = null;
     state.msgEdits = {};
-    return go("results");
+    return showResults();
   }
   if (a === "add-fee") { d.fees.push({ name: "", annual: "", category: "account" }); return render(); }
   if (a === "add-loan") { d.loans.push({ name: "", balance: "", rate: "", years: "", source: state.manual ? "bank" : "otherBank" }); return render(); }
