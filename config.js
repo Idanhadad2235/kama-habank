@@ -13,7 +13,7 @@ export const CONFIG = {
   testInbox: false,
 
   // Cloudflare Web Analytics token. Empty = no visit counting.
-  analyticsToken: "f9e5d732c03a4c98b5a7c8c9edd3bc4a",
+  analyticsToken: "d738c14783984fde9d1828400a87c625",
 
   // Shown on the legal pages. Fill in before going live.
   owner: { name: "עידן אברהם חדד", email: "hadadbusiness333@gmail.com", court: "באר שבע", a11yContact: "עידן אברהם חדד, hadadbusiness333@gmail.com" },
