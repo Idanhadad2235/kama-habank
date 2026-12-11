@@ -1,5 +1,6 @@
 // app.js — the page: upload, review the numbers, results, download. Plus the Q&A, legal and inbox pages.
-import { readPdfFile } from "./extract.js";
+import { readPdfFile, preparePdf, pdfReady } from "./extract.js";
+import { demoData } from "./demo.js";
 import { parseBankReport, parseMortgageReport } from "./parser.js";
 import { analyze, ils, pct, STATUS, LOAN_SOURCES } from "./analysis.js";
 import { BENCHMARKS as B } from "./benchmarks.js";
@@ -43,6 +44,7 @@ const state = {
   result: null,
   manual: false,
   adding: false, // uploading a second account that joins the same summary
+  demo: false, // showing the made-up example
   msgEdits: {},
 };
 
@@ -95,6 +97,52 @@ function announce(text) {
 
 // ---------- start ----------
 
+const CODE_URL = "https://github.com/Idanhadad2235/kama-habank";
+
+// The line under the "airplane mode" steps: is the site ready to work without internet?
+function trustStatus() {
+  const online = navigator.onLine !== false;
+  if (!online && pdfReady()) return { ok: true, text: "אין עכשיו חיבור לאינטרנט, והאתר ממשיך לעבוד. זו ההוכחה שהקובץ לא יוצא מהמכשיר." };
+  if (!online) return { ok: false, text: "כדי לבדוק במצב טיסה, צריך לפתוח את האתר עם אינטרנט ולחכות שיופיע כאן שהאתר מוכן." };
+  if (pdfReady()) return { ok: true, text: "האתר מוכן. עכשיו אפשר להפעיל מצב טיסה." };
+  return { ok: false, text: "רגע, האתר מתכונן..." };
+}
+
+function trustBox() {
+  const st = trustStatus();
+  return `<section class="card trust" aria-labelledby="trust-h">
+    <h2 id="trust-h">${icon("lock", 20)} הקובץ שלך נשאר אצלך</h2>
+    <ul class="checks">
+      <li>הקובץ נקרא רק בטלפון או במחשב שלך.</li>
+      <li>הוא לא נשלח לשום מקום, גם לא אלינו.</li>
+      <li>אין הרשמה, ושום דבר לא נשמר. כשסוגרים את העמוד, הכול נמחק.</li>
+    </ul>
+    <details class="how" id="airplane" ${navigator.onLine === false ? "open" : ""}>
+      <summary>רוצה לוודא בעצמך? בדיקה במצב טיסה</summary>
+      <ol>
+        <li>חכה שיופיע כאן למטה "האתר מוכן".</li>
+        <li>הפעל מצב טיסה, או נתק את האינטרנט.</li>
+        <li>בחר את הדוח ולחץ "לנתח את הדוח".</li>
+      </ol>
+      <p class="small">האתר ימשיך לעבוד גם בלי אינטרנט, כי הכול קורה אצלך במכשיר.</p>
+      <p class="trust-status ${st.ok ? "ok" : ""}" id="trust-status" role="status">${esc(st.text)}</p>
+    </details>
+    <p class="small muted">הקוד של האתר פתוח, וכל אחד יכול לבדוק אותו <a href="${CODE_URL}" target="_blank" rel="noopener">בגיטהאב</a>.</p>
+  </section>`;
+}
+
+function updateTrust() {
+  const el = document.getElementById("trust-status");
+  if (!el) return;
+  const st = trustStatus();
+  el.textContent = st.text;
+  el.classList.toggle("ok", st.ok);
+  if (navigator.onLine === false) {
+    const box = document.getElementById("airplane");
+    if (box) box.open = true;
+  }
+}
+
 function renderStart() {
   const r = state.files.report;
   const m = state.files.mortgage;
@@ -105,12 +153,14 @@ function renderStart() {
     <h1 tabindex="-1">${adding ? "מוסיפים חשבון נוסף" : "כמה הבנק לוקח לי?"}</h1>
     <p class="muted">${adding
       ? `הדוח של החשבון הנוסף יתווסף לסיכום${banks.length ? " של " + esc(banks.join(" + ")) : ""}. אחר כך בודקים את המספרים, ורואים סיכום אחד לכל החשבונות.`
-      : "מעלים את תעודת הזהות הבנקאית ורואים מה אתם משלמים לבנק, איפה זה מעל הממוצע וכמה אפשר לחסוך."}</p>
+      : "מעלים את תעודת הזהות הבנקאית המורחבת ורואים מה אתם משלמים לבנק, איפה זה מעל הממוצע וכמה אפשר לחסוך."}</p>
+    ${adding ? "" : `<button type="button" class="btn secondary small fit" data-action="demo">${icon("chart", 18)} לראות דוגמה לפני שמעלים</button>`}
   </header>
+  ${adding ? "" : trustBox()}
   ${state.error ? `<div class="card alert" role="alert"><p>${esc(state.error)}</p>${state.errorManual && !adding ? `<button type="button" class="btn secondary" data-action="manual">להמשיך בהזנה ידנית</button>` : ""}</div>` : ""}
   <section class="card">
-    <h2>1. תעודת הזהות הבנקאית${adding ? " של החשבון הנוסף" : ""}</h2>
-    <p class="muted">הדוח המפורט (בחלק מהבנקים נקרא "מורחב") או המקוצר, כקובץ PDF.</p>
+    <h2>1. תעודת הזהות הבנקאית המורחבת${adding ? " של החשבון הנוסף" : ""}</h2>
+    <p class="muted">כקובץ PDF מהבנק. בחלק מהבנקים היא נקראת "דוח מפורט". אפשר להעלות גם את הגרסה המקוצרת.</p>
     <label class="drop ${r ? "has" : ""}">
       <input type="file" accept="application/pdf,.pdf" data-file="report">
       ${icon("upload", 24)}
@@ -136,11 +186,11 @@ function renderStart() {
     <h2>2. משכנתא <span class="muted small">(לא חובה)</span></h2>
     <p class="muted">אם יש ${adding ? "בחשבון הזה" : "לך"} משכנתא, אפשר להקליד את המסלולים שלה במסך הבא: יתרה, ריבית ושנים שנשארו. את הפרטים רואים באתר או באפליקציה של הבנק, בחלק של המשכנתא. העלאה של דוח המשכנתא תגיע בקרוב.</p>
   </section>`}
-  <p class="privacy">${icon("lock", 18)} הדוחות נקראים בתוך הדפדפן שלך ולא נשלחים לשום מקום. כשסוגרים את העמוד, הנתונים נמחקים.</p>
+  <p class="privacy">${icon("lock", 18)} הקובץ לא יוצא מהטלפון או מהמחשב שלך.</p>
   <button type="button" class="btn primary big" data-action="analyze" ${r && !state.busy ? "" : "disabled"}>${state.busy ? esc(state.busy) : adding ? "להוסיף לסיכום" : "לנתח את הדוח"}</button>
   ${adding
     ? `<button type="button" class="btn link" data-action="cancel-add">ביטול, חזרה לתוצאות</button>`
-    : `<button type="button" class="btn link" data-action="manual">אין לי דוח, אני רוצה להזין ידנית</button>`}
+    : `<button type="button" class="btn link" data-action="manual">לא רוצה להעלות קובץ? אפשר להקליד את המספרים ביד</button>`}
   ${footer()}`;
 }
 
@@ -390,7 +440,7 @@ function renderResults() {
     .filter((s, i, arr) => arr.findIndex((y) => y.url === s.url) === i);
   const cardsMissing = r.missing.some((m) => m.id.startsWith("card-"));
   const paidNotes = [
-    p.estimate ? "הריבית על הלוואות ועל המשכנתא היא הערכה, לפי היתרה והריבית." : null,
+    p.estimate ? (CONFIG.mortgageCheck ? "הריבית על הלוואות ועל המשכנתא היא הערכה, לפי היתרה והריבית." : "הריבית על ההלוואות היא הערכה, לפי היתרה והריבית.") : null,
     p.mortgageMissing ? p.mortgageNote || "בלי ריבית המשכנתא, כי חסרים המסלולים שלה." : null,
     cardsMissing ? "בלי חברות האשראי שלא הוזנו להן נתונים." : null,
   ].filter(Boolean);
@@ -402,6 +452,12 @@ function renderResults() {
     </div>
     <button type="button" class="icon-btn big" data-action="restart" aria-label="לבדוק דוח חדש מההתחלה">${icon("upload", 20)}</button>
   </header>
+
+  ${state.demo ? `<section class="card demo" role="note">
+    <h2>זו דוגמה</h2>
+    <p>כל המספרים כאן מומצאים. ככה ייראו התוצאות כשתעלה את תעודת הזהות הבנקאית המורחבת שלך.</p>
+    <button type="button" class="btn primary" data-action="restart">לבדוק את הדוח שלי</button>
+  </section>` : ""}
 
   <section class="card summary">
     <h2 class="sum-title">כמה שילמת בשנה</h2>
@@ -436,7 +492,7 @@ function renderResults() {
   <a class="btn secondary wide" href="${esc(shareHref())}" target="_blank" rel="noopener">${icon("share", 20)} שיתוף האתר בוואטסאפ</a>
 
   <section class="card next">
-    <h2>בודקים עוד תעודת זהות בנקאית?</h2>
+    <h2>בודקים עוד תעודת זהות בנקאית מורחבת?</h2>
     <div class="stack">
       <button type="button" class="btn primary" data-action="restart">לבדוק דוח חדש מההתחלה</button>
       <button type="button" class="btn secondary" data-action="add-report">להוסיף חשבון נוסף לסיכום</button>
@@ -456,7 +512,7 @@ function footer(partners = false) {
     <nav class="foot-links" aria-label="מידע על האתר">
       <a href="#faq">שאלות ותשובות</a><a href="#terms">תנאי שימוש</a><a href="#privacy">פרטיות</a><a href="#accessibility">נגישות</a>
     </nav>
-    <p>המידע אינו ייעוץ פיננסי. החיסכון בהלוואות ובמשכנתא הוא הערכה.${partners ? " הצעות השותפים הן לא השוואה של כל השוק, ועל חלק מהקישורים האתר מקבל עמלה." : ""}</p>
+    <p>המידע אינו ייעוץ פיננסי. החיסכון ${CONFIG.mortgageCheck ? "בהלוואות ובמשכנתא" : "בהלוואות"} הוא הערכה.${partners ? " הצעות השותפים הן לא השוואה של כל השוק, ועל חלק מהקישורים האתר מקבל עמלה." : ""}</p>
     ${getBackend() && getBackend().demo ? `<p><a href="#admin">תיבת ההודעות שלך (בגרסת הבדיקה)</a></p>` : ""}
   </footer>`;
 }
@@ -527,7 +583,7 @@ async function doAnalyze() {
     const model = parseBankReport(pages);
     if (!model.recognized) {
       state.busy = null;
-      state.error = "לא זיהינו בקובץ תעודת זהות בנקאית. בדוק שהעלית את הדוח השנתי מהבנק, או המשך בהזנה ידנית.";
+      state.error = "לא זיהינו בקובץ תעודת זהות בנקאית מורחבת. בדוק שהעלית את הדוח השנתי מהבנק, או המשך בהזנה ידנית.";
       state.errorManual = true;
       return render();
     }
@@ -543,7 +599,7 @@ async function doAnalyze() {
       const which = mt.missingPages.length && mt.missingPages.length <= 6 ? ` (חסרים עמודים ${mt.missingPages.join(", ")})` : "";
       notes.push(`שים לב: בקובץ יש רק ${mt.pages} עמודים מתוך ${mt.totalPages} של הדוח${which}, ולכן חלק מהנתונים לא נמצאו. כדאי להוריד את הדוח שוב מאתר הבנק כקובץ PDF (בלי להדפיס אותו) ולהעלות את הקובץ המלא.`);
     }
-    if (mt.type === "short") notes.push("זה הדוח המקוצר. הוא כולל את העיקר, אבל בדוח השנתי המפורט יש יותר פרטים, ואם תעלה אותו נוכל לבדוק יותר.");
+    if (mt.type === "short") notes.push("זו הגרסה המקוצרת של תעודת הזהות הבנקאית. היא כוללת את העיקר, אבל בגרסה המורחבת יש יותר פרטים, ואם תעלה אותה נוכל לבדוק יותר.");
     if (state.files.mortgage) notes.push(await readMortgage(state.files.mortgage, next));
     if (state.adding) {
       state.data = mergeData(state.data, next);
@@ -560,7 +616,9 @@ async function doAnalyze() {
     state.busy = null;
     state.error = e && e.code === "password"
       ? "הקובץ נעול בסיסמה. שמור אותו מחדש בלי סיסמה, או הזן את המספרים ידנית."
-      : "לא הצלחנו לפתוח את הקובץ. בדוק שזה קובץ PDF, או המשך בהזנה ידנית.";
+      : navigator.onLine === false && !pdfReady()
+        ? "אין חיבור לאינטרנט, והאתר עוד לא הספיק להתכונן. חבר את האינטרנט, חכה כמה שניות שיופיע \"האתר מוכן\", ורק אז הפעל מצב טיסה."
+        : "לא הצלחנו לפתוח את הקובץ. בדוק שזה קובץ PDF, או המשך בהזנה ידנית.";
     state.errorManual = true;
     render();
   }
@@ -631,6 +689,7 @@ function resetAll() {
   state.error = null;
   state.manual = false;
   state.adding = false;
+  state.demo = false;
   state.msgEdits = {};
 }
 
@@ -668,6 +727,15 @@ app.addEventListener("click", async (e) => {
   }
   if (a === "open-chat") return openChat({ form: true });
   if (a === "analyze") return doAnalyze();
+  if (a === "demo") {
+    resetAll();
+    state.data = demoData();
+    state.manual = true; // the example has no report behind it
+    state.demo = true;
+    state.result = analyze(analysisInput(), B, PARTNERS);
+    if (!CONFIG.mortgageCheck) state.result.missing = state.result.missing.filter((m) => m.id !== "mortgageTracks");
+    return go("results");
+  }
   if (a === "manual") { state.data = emptyData(); state.manual = true; state.error = null; state.notice = null; return go("review"); }
   if (a === "restart") { resetAll(); return go("start"); }
   if (a === "add-report") {
@@ -754,3 +822,7 @@ function initAnalytics() {
 render();
 mountChat();
 initAnalytics();
+// load the PDF reader in the background, so it is ready (also for the airplane-mode check)
+setTimeout(() => preparePdf().then(updateTrust), 500);
+window.addEventListener("online", updateTrust);
+window.addEventListener("offline", updateTrust);

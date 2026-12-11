@@ -25,16 +25,39 @@ export async function pagesFromPdf(doc) {
 }
 
 // Browser only: load pdf.js from the site's own files and read a File.
+// The reader and its worker are loaded ahead of time (preparePdf), so a report can be read even with
+// the internet turned off. That is the "airplane mode" check people can do to see the file is not sent.
 let pdfjsPromise = null;
+let ready = false;
 function loadPdfjs() {
   if (!pdfjsPromise) {
-    pdfjsPromise = import("./vendor/pdf.min.js").then((lib) => {
-      lib.GlobalWorkerOptions.workerSrc = new URL("./vendor/pdf.worker.min.js", import.meta.url).href;
+    pdfjsPromise = import("./vendor/pdf.min.js").then(async (lib) => {
+      const src = new URL("./vendor/pdf.worker.min.js", import.meta.url).href;
+      lib.GlobalWorkerOptions.workerSrc = src;
+      try {
+        const worker = new Worker(src, { type: "module" });
+        // the worker says "ready" once its code is loaded
+        await new Promise((resolve) => {
+          const done = () => { worker.removeEventListener("message", done); resolve(); };
+          worker.addEventListener("message", done);
+          setTimeout(done, 8000);
+        });
+        lib.GlobalWorkerOptions.workerPort = worker;
+      } catch (e) {
+        // no module workers here: pdf.js starts its own worker from workerSrc
+      }
+      ready = true;
       return lib;
     });
+    pdfjsPromise.catch(() => { pdfjsPromise = null; });
   }
   return pdfjsPromise;
 }
+
+export function preparePdf() {
+  return loadPdfjs().then(() => true, () => false);
+}
+export const pdfReady = () => ready;
 
 export async function readPdfFile(file) {
   const lib = await loadPdfjs();

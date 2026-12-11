@@ -2,6 +2,7 @@
 // The PDF is built by hand: each A4 page holds one JPEG slice of the canvas.
 
 import { ils } from "./analysis.js";
+import { CONFIG } from "./config.js";
 
 const W = 1080;
 const M = 72;
@@ -43,13 +44,13 @@ function layout(ctx, res, meta, B, draw) {
 
   text("כמה הבנק לוקח לי?", 52, 800, C.ink);
   const years = String(meta.year || "");
-  text(`סיכום תעודת הזהות הבנקאית${years ? (years.includes(",") ? " לשנים " : " לשנת ") + years : ""}${meta.bank ? " · " + meta.bank : ""}`, 26, 400, C.muted);
+  text(`סיכום תעודת הזהות הבנקאית${meta.type === "short" ? "" : " המורחבת"}${years ? (years.includes(",") ? " לשנים " : " לשנת ") + years : ""}${meta.bank ? " · " + meta.bank : ""}`, 26, 400, C.muted);
   gap(24);
   if (res.paid) {
     text("כמה שילמת בשנה", 28, 500, C.muted);
     text(`עמלות ודמי כרטיס: ${ils(res.paid.fees)}   ·   ריביות: ${ils(res.paid.interest)}`, 34, 700, C.ink);
     const notes = [
-      res.paid.estimate ? "הריבית על הלוואות ועל המשכנתא היא הערכה, לפי היתרה והריבית." : null,
+      res.paid.estimate ? (CONFIG.mortgageCheck ? "הריבית על הלוואות ועל המשכנתא היא הערכה, לפי היתרה והריבית." : "הריבית על ההלוואות היא הערכה, לפי היתרה והריבית.") : null,
       res.paid.mortgageMissing ? res.paid.mortgageNote || "בלי ריבית המשכנתא, כי חסרים המסלולים שלה." : null,
     ].filter(Boolean);
     if (notes.length) text(notes.join(" "), 24, 400, C.muted);
@@ -57,7 +58,7 @@ function layout(ctx, res, meta, B, draw) {
   }
   text("חיסכון אפשרי בשנה", 28, 500, C.muted);
   text(ils(res.yearly), 76, 800, C.accent, 1.2);
-  if (res.total > 0) text(`ועוד ${ils(res.total)} עד סוף ההלוואות והמשכנתא (הערכה)`, 28, 500, C.ink);
+  if (res.total > 0) text(`ועוד ${ils(res.total)} עד סוף ${CONFIG.mortgageCheck ? "ההלוואות והמשכנתא" : "ההלוואות"} (הערכה)`, 28, 500, C.ink);
   rule();
 
   for (const f of res.findings) {
@@ -80,7 +81,7 @@ function layout(ctx, res, meta, B, draw) {
     rule();
   }
   text(`נתוני ההשוואה: עדכון ${B.updated.split("-").reverse().join(".")}. מקורות: בנק ישראל ופרסומים שמבוססים עליו.`, 22, 400, C.muted);
-  text("המידע אינו ייעוץ פיננסי. החיסכון בהלוואות ובמשכנתא הוא הערכה.", 22, 400, C.muted);
+  text(`המידע אינו ייעוץ פיננסי. החיסכון ${CONFIG.mortgageCheck ? "בהלוואות ובמשכנתא" : "בהלוואות"} הוא הערכה.`, 22, 400, C.muted);
   gap(M);
   return Math.ceil(y);
 }

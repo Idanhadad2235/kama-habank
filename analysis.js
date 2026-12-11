@@ -82,7 +82,7 @@ export function analyze(data, B, partners = { cards: [], fxCards: [], brokers: [
   const missing = [];
   const meta = data.meta || {};
   const yr = yearText(meta.year);
-  const fromReport = `שלום, עברתי על תעודת הזהות הבנקאית${yr} וראיתי ש`;
+  const fromReport = `שלום, עברתי על תעודת הזהות הבנקאית${meta.type === "short" ? "" : " המורחבת"}${yr} וראיתי ש`;
   const fees = (data.fees || []).filter((f) => num(f.annual) != null);
   const feeSum = (cat) => sum(fees.filter((f) => f.category === cat).map((f) => f.annual));
 

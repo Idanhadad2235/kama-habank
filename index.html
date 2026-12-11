@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>כמה הבנק לוקח לי?</title>
-<meta name="description" content="מעלים את תעודת הזהות הבנקאית ורואים מה אתם משלמים לבנק, איפה זה מעל הממוצע וכמה אפשר לחסוך. הקובץ נקרא בדפדפן ולא נשלח לשום מקום.">
+<meta name="description" content="מעלים את תעודת הזהות הבנקאית המורחבת ורואים מה אתם משלמים לבנק, איפה זה מעל הממוצע וכמה אפשר לחסוך. הקובץ נקרא בדפדפן ולא נשלח לשום מקום.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Heebo:wght@400;500;700;800&display=swap" rel="stylesheet">
@@ -49,6 +49,16 @@ h1:focus { outline: none; }
 .drop { border: 2px dashed var(--border); border-radius: 14px; min-height: 88px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; color: var(--muted); cursor: pointer; padding: 12px; text-align: center; word-break: break-word; }
 .drop.has { border-style: solid; border-color: var(--accent); color: var(--accent-ink); background: var(--accent-weak); }
 .drop input { position: absolute; width: 1px; height: 1px; opacity: 0; }
+.card.trust { border-color: #BBF7D0; background: #F0FDF4; }
+.card.trust h2 { display: flex; align-items: center; gap: 8px; color: var(--green); }
+ul.checks { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+ul.checks li { display: flex; gap: 8px; }
+ul.checks li::before { content: "✓"; color: var(--green); font-weight: 800; }
+details.how > p { margin-top: 8px; }
+.trust-status { font-size: 14px; font-weight: 700; color: var(--muted); margin-top: 8px; }
+.trust-status.ok { color: var(--green); }
+.card.demo { border-color: var(--accent); background: var(--accent-weak); }
+.btn.fit { align-self: flex-start; display: inline-flex; align-items: center; gap: 6px; }
 .privacy { display: flex; gap: 8px; align-items: center; font-size: 14px; color: var(--muted); padding: 0 4px; }
 details.how summary { cursor: pointer; font-weight: 700; color: var(--accent); min-height: 32px; }
 details.how ul, details.how ol { margin: 8px 0 0; padding-inline-start: 20px; display: flex; flex-direction: column; gap: 6px; }
