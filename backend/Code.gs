@@ -15,7 +15,7 @@
  *      Copy the web app URL into config.js (messagesUrl).
  */
 
-const SITE_URL = "https://kama-habank.pages.dev/";
+const SITE_URL = "https://kamahabank.co.il/";
 const SITE_NAME = "כמה הבנק לוקח לי?";
 const SHEET = "הודעות";
 const HEAD = ["זמן", "שיחה", "מי", "נושא", "הודעה"];

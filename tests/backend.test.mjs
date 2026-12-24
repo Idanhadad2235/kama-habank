@@ -30,7 +30,7 @@ t("a visitor message is saved and the owner gets an email", () => {
   assert.equal(g.sent[0].to, "owner@example.com");
   assert.equal(g.sent[0].replyTo, undefined);
   assert.ok(g.sent[0].body.includes("שאלה על דמי כרטיס"));
-  assert.ok(g.sent[0].body.includes("kama-habank.pages.dev/#admin"));
+  assert.ok(g.sent[0].body.includes("kamahabank.co.il/#admin"));
 });
 
 t("name and contact fields sent anyway are not stored", () => {

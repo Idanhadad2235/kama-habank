@@ -3,10 +3,14 @@
 <head>
 <meta charset="utf-8">
 <script>
-  // The site lives on Cloudflare Pages. The old GitHub address sends visitors there.
-  if (location.hostname.endsWith("github.io")) location.replace("https://kama-habank.pages.dev/" + location.search + location.hash);
+  // The site's address is kamahabank.co.il. Old and alternate addresses send visitors there.
+  (function () {
+    var h = location.hostname;
+    if (h.endsWith("github.io") || h === "kama-habank.pages.dev" || h === "www.kamahabank.co.il")
+      location.replace("https://kamahabank.co.il/" + location.search + location.hash);
+  })();
 </script>
-<link rel="canonical" href="https://kama-habank.pages.dev/">
+<link rel="canonical" href="https://kamahabank.co.il/">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>כמה הבנק לוקח לי?</title>
 <meta name="description" content="מעלים את תעודת הזהות הבנקאית המורחבת ורואים מה אתם משלמים לבנק, איפה זה מעל הממוצע וכמה אפשר לחסוך. הקובץ נקרא בדפדפן ולא נשלח לשום מקום.">

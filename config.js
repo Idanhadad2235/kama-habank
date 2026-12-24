@@ -2,7 +2,7 @@
 
 export const CONFIG = {
   // The public address, for the WhatsApp share text. Empty = the address the page was opened from.
-  siteUrl: "https://kama-habank.pages.dev/",
+  siteUrl: "https://kamahabank.co.il/",
 
   // Address of the message inbox (a Google Apps Script web app, see backend/Code.gs).
   // Empty = test mode: chat messages are kept only on this device.
