@@ -513,7 +513,7 @@ function renderResults() {
 function footer(partners = false) {
   return `<footer class="foot muted small">
     <nav class="foot-links" aria-label="מידע על האתר">
-      <a href="#faq">שאלות ותשובות</a><a href="#terms">תנאי שימוש</a><a href="#privacy">פרטיות</a><a href="#accessibility">נגישות</a>
+      <a href="/madrich/">מדריכים</a><a href="#faq">שאלות ותשובות</a><a href="#terms">תנאי שימוש</a><a href="#privacy">פרטיות</a><a href="#accessibility">נגישות</a>
     </nav>
     <p>המידע אינו ייעוץ פיננסי. החיסכון ${CONFIG.mortgageCheck ? "בהלוואות ובמשכנתא" : "בהלוואות"} הוא הערכה.${partners ? " הצעות השותפים הן לא השוואה של כל השוק, ועל חלק מהקישורים האתר מקבל עמלה." : ""}</p>
     ${getBackend() && getBackend().demo ? `<p><a href="#admin">תיבת ההודעות שלך (בגרסת הבדיקה)</a></p>` : ""}
