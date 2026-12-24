@@ -27,3 +27,7 @@ node tests/backend.test.mjs
 ```
 
 האתר משתמש ב-[PDF.js](https://mozilla.github.io/pdf.js/) של Mozilla, ברישיון Apache 2.0.
+
+## לפני כל העלאה
+
+`python3 tools/build_guides.py` בונה את המדריכים, ו-`python3 tools/stamp.py` נותן לכל קובץ מספר גרסה, כדי שהדפדפנים יטענו תמיד את הקובץ החדש. הבדיקה `tests/versions.test.mjs` נכשלת אם שכחו.

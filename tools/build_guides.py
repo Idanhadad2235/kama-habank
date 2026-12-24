@@ -2,6 +2,7 @@
 # Run: python3 tools/build_guides.py   (from the repo root)
 # The pages are plain HTML, so search engines read them without running JavaScript.
 
+import hashlib
 import json
 from pathlib import Path
 
@@ -9,6 +10,8 @@ SITE = "https://kamahabank.co.il"
 UPDATED_ISO = "2026-12-24"
 UPDATED_HE = "24 בדצמבר 2026"
 TOKEN = "d738c14783984fde9d1828400a87c625"  # Cloudflare Web Analytics, same as config.js
+# the version changes with the style file, so browsers do not keep an old one
+CSS_V = hashlib.sha256((Path(__file__).resolve().parent.parent / "madrich" / "guide.css").read_bytes().replace(b"\r\n", b"\n")).hexdigest()[:10]
 LOGO = ('<svg class="logo" viewBox="0 0 32 32" aria-hidden="true">'
         '<path class="logo-coin" d="M16 17 L26.39 11 A12 12 0 1 1 16 5 Z"/>'
         '<path class="logo-slice" d="M17.5 14.4 L27.89 8.4 A12 12 0 0 0 17.5 2.4 Z"/></svg>')
@@ -65,7 +68,7 @@ def page(slug, title, description, h1, lead, body, sources, crumb):
 <meta property="og:image" content="{SITE}/og.png">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <meta name="theme-color" content="#1C3D6B">
-<link rel="stylesheet" href="/madrich/guide.css">
+<link rel="stylesheet" href="/madrich/guide.css?v={CSS_V}">
 <script type="application/ld+json">{json.dumps(ld, ensure_ascii=False)}</script>
 <script defer src="https://static.cloudflareinsights.com/beacon.min.js" data-cf-beacon='{{"token": "{TOKEN}"}}'></script>
 </head>
