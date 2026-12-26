@@ -1,6 +1,6 @@
 // Unit tests for analysis.js. Run: node tests/analysis.test.mjs
 import assert from "node:assert/strict";
-import { analyze, payment, remainingSaving, computePaid } from "../analysis.js";
+import { analyze, payment, remainingSaving, computePaid, reportYears } from "../analysis.js";
 import { emptyData, mergeData, isDuplicate, fingerprint } from "../data.js";
 import { BENCHMARKS as B } from "../benchmarks.js";
 
@@ -275,6 +275,15 @@ t("merge: the same report twice is caught", () => {
   assert.equal(isDuplicate(a, same), true);
   assert.equal(isDuplicate(a, other), false);
   assert.equal(isDuplicate(mergeData(a, other), same), true);
+});
+
+t("which year's report is the newest: moves on every March 1", () => {
+  const y = (d) => Object.values(reportYears(new Date(d + "T12:00:00")));
+  assert.deepEqual(y("2026-12-26"), [2025, 2026, 2027]);
+  assert.deepEqual(y("2027-01-10"), [2025, 2026, 2027]);
+  assert.deepEqual(y("2027-02-28"), [2025, 2026, 2027]);
+  assert.deepEqual(y("2027-03-01"), [2026, 2027, 2028]);
+  assert.deepEqual(y("2027-12-31"), [2026, 2027, 2028]);
 });
 
 console.log(`\n${n} tests passed`);

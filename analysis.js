@@ -415,3 +415,10 @@ function signed(v) {
   const n = Number(v);
   return `${n >= 0 ? "פריים +" : "פריים −"}${Math.abs(n).toFixed(2)}%`;
 }
+
+// The banks publish the yearly report by the end of February, about the year before.
+// From March on, the newest report is last year's; in January and February it is still the one before it.
+export function reportYears(today = new Date()) {
+  const latest = today.getFullYear() - (today.getMonth() >= 2 ? 1 : 2);
+  return { latest, next: latest + 1, nextOut: latest + 2 };
+}

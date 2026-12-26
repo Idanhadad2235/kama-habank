@@ -2,7 +2,7 @@
 import { readPdfFile, preparePdf, pdfReady } from "./extract.js";
 import { demoData } from "./demo.js";
 import { parseBankReport, parseMortgageReport } from "./parser.js";
-import { analyze, ils, pct, STATUS, LOAN_SOURCES } from "./analysis.js";
+import { analyze, ils, pct, STATUS, LOAN_SOURCES, reportYears } from "./analysis.js";
 import { BENCHMARKS as B } from "./benchmarks.js";
 import { PARTNERS } from "./partners.js";
 import { CONFIG } from "./config.js";
@@ -64,6 +64,7 @@ function setPath(obj, path, value) {
 }
 
 const ICONS = {
+  calendar: '<rect x="3" y="5" width="18" height="16" rx="2"></rect><path d="M3 10h18"></path><path d="M8 3v4"></path><path d="M16 3v4"></path>',
   minus: '<circle cx="12" cy="12" r="9"></circle><path d="M8 12h8"></path>',
   bank: '<path d="M3 10l9-6 9 6"></path><path d="M5 10v8"></path><path d="M10 10v8"></path><path d="M14 10v8"></path><path d="M19 10v8"></path><path d="M3 20h18"></path>',
   card: '<rect x="3" y="6" width="18" height="12" rx="2"></rect><path d="M3 10h18"></path>',
@@ -146,6 +147,12 @@ function updateTrust() {
   }
 }
 
+// Which year's report to upload. The years move on by themselves (see reportYears).
+function reportYearNote() {
+  const y = reportYears();
+  return `<div class="year-note">${icon("calendar", 20)}<p><b>הדוח העדכני הוא של שנת ${y.latest}.</b> הבנקים מוציאים אותו פעם בשנה, עד סוף פברואר, על השנה שעברה. הדוח של ${y.next} ייצא עד סוף פברואר ${y.nextOut}.</p></div>`;
+}
+
 function renderStart() {
   const r = state.files.report;
   const m = state.files.mortgage;
@@ -164,6 +171,7 @@ function renderStart() {
   <section class="card">
     <h2>1. תעודת הזהות הבנקאית המורחבת${adding ? " של החשבון הנוסף" : ""}</h2>
     <p class="muted">כקובץ PDF מהבנק. בחלק מהבנקים היא נקראת "דוח מפורט". אפשר להעלות גם את הגרסה המקוצרת.</p>
+    ${reportYearNote()}
     <label class="drop ${r ? "has" : ""}">
       <input type="file" accept="application/pdf,.pdf" data-file="report">
       ${icon("upload", 24)}
