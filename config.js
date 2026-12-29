@@ -26,4 +26,5 @@ export const CONFIG = {
   // Shows a "draft for the lawyer" note on the legal pages.
   legalDraft: false,
   legalUpdated: "2026-12-03",
+  privacyUpdated: "2026-12-29",
 };

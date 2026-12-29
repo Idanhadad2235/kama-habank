@@ -562,6 +562,7 @@ function showResults() {
     state.loadingStep++;
     if (state.loadingStep >= LOADING_STEPS.length) {
       loadingTimer = null;
+      countResults();
       return go("results");
     }
     updateLoading();
@@ -871,6 +872,21 @@ function initAnalytics() {
   s.src = "https://static.cloudflareinsights.com/beacon.min.js";
   s.setAttribute("data-cf-beacon", JSON.stringify({ token: CONFIG.analyticsToken }));
   document.head.appendChild(s);
+}
+
+// Counts that someone reached their results: opens an empty page (count/results.html) that holds only the visit counter.
+// Nothing from the report is passed. Once per visit to the site, not for the example, and not when offline.
+let resultsCounted = false;
+function countResults() {
+  if (!CONFIG.analyticsToken || state.demo || resultsCounted || !navigator.onLine) return;
+  resultsCounted = true;
+  const f = document.createElement("iframe");
+  f.src = "count/results";
+  f.hidden = true;
+  f.title = "ספירה";
+  f.tabIndex = -1;
+  f.setAttribute("aria-hidden", "true");
+  document.body.appendChild(f);
 }
 
 render();
